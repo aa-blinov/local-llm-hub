@@ -2,7 +2,7 @@
 
 All notable changes. Newest versions first, in the Keep a Changelog format.
 
-## [Unreleased]
+## [1.0.1] - 2026-11-29
 
 ### Fixed
 
