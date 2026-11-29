@@ -2,6 +2,15 @@
 
 All notable changes. Newest versions first, in the Keep a Changelog format.
 
+## [1.0.2] - 2026-11-30
+
+### Fixed
+
+- The window remembers which Python runs the panel. A copy in Applications has nothing above it to walk up to, so it
+found no interpreter and closed without a word: the path it used once is now written into `window/interpreter.txt` of
+its data folder and used again. A copy in Applications therefore works from the second launch - or from the first, when
+`LLM_HUB_PYTHON` says where to look - and a path that has gone only costs a search.
+
 ## [1.0.1] - 2026-11-29
 
 ### Fixed

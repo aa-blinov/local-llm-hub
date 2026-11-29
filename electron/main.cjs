@@ -25,6 +25,7 @@ const {
   DEFAULT_HEIGHT, DEFAULT_WIDTH, MIN_HEIGHT, MIN_WIDTH,
   boundsOnScreen, readWindowState, writeWindowState,
 } = require('./window-state.cjs');
+const { readInterpreter, writeInterpreter } = require('./interpreter.cjs');
 
 const APP_NAME = 'Local LLM Hub';
 const APP_HOST = '127.0.0.1';
@@ -87,9 +88,19 @@ function logFile() {
   return path.join(dataFolder(), 'logs', 'panel.out');
 }
 
+/** The clone a `<clone>/.venv/bin/python` belongs to, when the panel's source is still beside it. */
+function cloneSources(python) {
+  const clone = path.dirname(path.dirname(path.dirname(python)));
+  const marker = path.join(clone, 'src', 'llm_hub', '__init__.py');
+  return fs.existsSync(marker) ? { PYTHONPATH: path.join(clone, 'src') } : {};
+}
+
 /**
- * The interpreter, in order: LLM_HUB_PYTHON, one shipped inside the bundle, then the nearest
- * clone's .venv. Only the last one exists today, which is why the window runs against a clone.
+ * The interpreter, in order: LLM_HUB_PYTHON, the one this window used last time, one shipped
+ * inside the bundle, then the nearest clone's .venv - the only one that exists today.
+ *
+ * The second entry is what makes a build opened from Applications work: nothing sits above it to
+ * walk up to, so the interpreter that answered once is written down and used again.
  */
 function interpreter() {
   // A packaged build carries the panel's source in Contents/Resources, next to the registry it
@@ -98,7 +109,13 @@ function interpreter() {
   const packaged = fs.existsSync(packagedSources) ? { PYTHONPATH: process.resourcesPath } : {};
 
   const chosen = process.env.LLM_HUB_PYTHON;
-  if (chosen && fs.existsSync(chosen)) return { python: chosen, extraEnv: packaged };
+  if (chosen && fs.existsSync(chosen)) {
+    writeInterpreter(windowFolder(), chosen);
+    return { python: chosen, extraEnv: { ...packaged, ...cloneSources(chosen) } };
+  }
+
+  const remembered = readInterpreter(windowFolder());
+  if (remembered) return { python: remembered, extraEnv: { ...packaged, ...cloneSources(remembered) } };
 
   const bundled = path.join(process.resourcesPath, 'python', 'bin', 'python3');
   if (fs.existsSync(bundled)) return { python: bundled, extraEnv: packaged };
@@ -108,6 +125,7 @@ function interpreter() {
     const marker = path.join(folder, 'src', 'llm_hub', '__init__.py');
     if (fs.existsSync(python) && fs.existsSync(marker)) {
       // The clone's own source, and its engines next to it: the registry finds them there.
+      writeInterpreter(windowFolder(), python);
       return { python, extraEnv: { PYTHONPATH: path.join(folder, 'src') } };
     }
     if (path.dirname(folder) === folder) break;

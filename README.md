@@ -63,7 +63,7 @@ Layout:
 - `frontend/` — interface (Svelte 4 on the monos-ui kit). Build it with `cd frontend && npm install && npm run build`; the built page lands in `src/llm_hub/static/app/`.
 - `config/registry.json` — engines, models and presets.
 - `scripts/` — installation, launchd agent, launcher.
-- `electron/` — the macOS window: it starts the panel and shows the page, and adds what a Mac application is expected to have (menu bar, Dock menu, an About panel, a window that remembers where it was). Packaged with electron-builder. It takes the Python from `LLM_HUB_PYTHON`, from a bundled `Contents/Resources/python` or from the clone's `.venv`, in that order, so a bundle with its own interpreter is not built yet: today it runs beside a clone.
+- `electron/` — the macOS window: it starts the panel and shows the page, and adds what a Mac application is expected to have (menu bar, Dock menu, an About panel, a window that remembers where it was). Packaged with electron-builder. It takes the Python from `LLM_HUB_PYTHON`, from the interpreter it used last time, from a bundled `Contents/Resources/python` or from the clone's `.venv`, in that order. A bundle with its own interpreter is not built yet, so a copy in Applications needs a clone on the same Mac: it finds one the first time it is opened from beside it, and remembers the path (in `window/interpreter.txt` of its data folder) from then on.
 
 The architecture is described in [`docs/architecture.md`](docs/architecture.md), and [`docs/adding-an-engine.md`](docs/adding-an-engine.md) shows how a new engine becomes an entry in the registry. Conventions and pitfalls for contributors and coding agents are in [`AGENTS.md`](AGENTS.md). To propose a change, see [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
