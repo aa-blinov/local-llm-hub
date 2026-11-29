@@ -26,8 +26,7 @@
 
   const fallbackId = `ui-select-${++counter}`;
   $: fieldId = id || fallbackId;
-  $: describedBy =
-    [hint ? `${fieldId}-hint` : '', error ? `${fieldId}-error` : ''].filter(Boolean).join(' ') || undefined;
+  $: describedBy = error ? `${fieldId}-error` : hint ? `${fieldId}-hint` : undefined;
 
   const sizes = {
     sm: 'h-7 text-xs',
@@ -37,13 +36,15 @@
 
   $: shape =
     variant === 'boxed'
-      ? `rounded-ui border bg-surface pl-3 pr-9 ${error ? 'border-danger focus:border-danger' : 'border-line focus:border-ink-soft'}`
-      : `border-b bg-transparent pl-1 pr-8 ${error ? 'border-danger focus:border-danger' : 'border-line focus:border-ink-soft'}`;
+      ? `rounded-ui border bg-surface ps-3 pe-9 ${error ? 'border-danger focus:border-danger focus:shadow-[0_0_0_1px_var(--ui-danger)]' : 'border-line-control focus:border-ink focus:shadow-[0_0_0_1px_var(--ui-ink)]'}`
+      : `border-b bg-transparent ps-1 pe-8 ${error ? 'border-danger focus:border-danger focus:shadow-[0_1px_0_0_var(--ui-danger)]' : 'border-line-control focus:border-ink focus:shadow-[0_1px_0_0_var(--ui-ink)]'}`;
 </script>
 
 <div class={className}>
   {#if label}
-    <label for={fieldId} class="mb-1.5 block text-xs uppercase tracking-widest text-ink-soft">{label}</label>
+    <label for={fieldId} class="mb-1.5 block text-xs uppercase tracking-widest text-ink-soft"
+      >{label}{#if required}<span class="text-danger-text" aria-hidden="true"> *</span>{/if}</label
+    >
   {/if}
   <div class="relative">
     <select
@@ -56,7 +57,7 @@
       aria-describedby={describedBy}
       class="w-full appearance-none text-ink outline-none transition-colors duration-fast disabled:cursor-not-allowed disabled:opacity-50 {sizes[
         size
-      ] || sizes.md} max-sm:h-11 {shape}"
+      ] || sizes.md} max-sm:h-11 touch:h-11 {shape}"
       on:change
       on:focus
       on:blur
@@ -70,7 +71,7 @@
       {/each}
     </select>
     <svg
-      class="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted"
+      class="pointer-events-none absolute end-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-soft"
       viewBox="0 0 12 12"
       fill="none"
       aria-hidden="true"
@@ -85,8 +86,8 @@
     </svg>
   </div>
   {#if error}
-    <p id="{fieldId}-error" class="mt-1.5 text-xs text-danger-text">{error}</p>
+    <p id="{fieldId}-error" class="mt-1.5 text-xs text-danger-text"><bdi>{error}</bdi></p>
   {:else if hint}
-    <p id="{fieldId}-hint" class="mt-1.5 text-xs text-ink-faint">{hint}</p>
+    <p id="{fieldId}-hint" class="mt-1.5 text-xs text-ink-faint"><bdi>{hint}</bdi></p>
   {/if}
 </div>

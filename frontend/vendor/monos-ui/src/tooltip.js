@@ -12,6 +12,8 @@
  * The element keeps its accessible name through `aria-label`; the tooltip is a
  * visual hint, not the label.
  */
+import { DURATION, EASE_CSS, animateElement, reducedMotion } from './motion.js';
+
 export const HOVER_DELAY = 450;
 const GAP = 8;
 const MARGIN = 12;
@@ -66,9 +68,15 @@ export function tooltip(node, value) {
       element.className = `${BASE} ${options.text.length > 32 ? LONG : SHORT}`;
       element.textContent = options.text;
       document.body.appendChild(element);
+      visible = true;
+      // Placed before the entrance starts: the first frame is scaled down and
+      // would measure a box a few pixels too small.
+      place();
+      animateElement(element, { side: options.placement === 'top' ? 'top' : 'bottom' });
+    } else {
+      visible = true;
+      place();
     }
-    visible = true;
-    place();
     window.addEventListener('scroll', place, true);
     window.addEventListener('resize', place);
   }
@@ -79,8 +87,17 @@ export function tooltip(node, value) {
     window.removeEventListener('scroll', place, true);
     window.removeEventListener('resize', place);
     if (element) {
-      element.remove();
+      const leaving = element;
       element = null;
+      const exit =
+        reducedMotion() || typeof leaving.animate !== 'function'
+          ? null
+          : leaving.animate([{ opacity: 1 }, { opacity: 0 }], {
+              duration: DURATION.exit,
+              easing: EASE_CSS.in,
+            });
+      if (exit) exit.onfinish = () => leaving.remove();
+      else leaving.remove();
     }
   }
 
@@ -97,7 +114,10 @@ export function tooltip(node, value) {
     show();
   }
 
-  function onBlur() {
+  // focusin/focusout bubble, so a wrapper (the Tooltip component) hears its
+  // child's focus; a move between two children of one wrapper is not a leave.
+  function onBlur(event) {
+    if (event.relatedTarget instanceof Node && node.contains(event.relatedTarget)) return;
     hide();
   }
 
@@ -107,8 +127,8 @@ export function tooltip(node, value) {
 
   node.addEventListener('mouseenter', onEnter);
   node.addEventListener('mouseleave', onLeave);
-  node.addEventListener('focus', onFocus);
-  node.addEventListener('blur', onBlur);
+  node.addEventListener('focusin', onFocus);
+  node.addEventListener('focusout', onBlur);
   node.addEventListener('click', hide);
   node.addEventListener('keydown', onKeydown);
   node.setAttribute('data-ui-tooltip-anchor', '');
@@ -122,8 +142,8 @@ export function tooltip(node, value) {
       hide();
       node.removeEventListener('mouseenter', onEnter);
       node.removeEventListener('mouseleave', onLeave);
-      node.removeEventListener('focus', onFocus);
-      node.removeEventListener('blur', onBlur);
+      node.removeEventListener('focusin', onFocus);
+      node.removeEventListener('focusout', onBlur);
       node.removeEventListener('click', hide);
       node.removeEventListener('keydown', onKeydown);
       node.removeAttribute('data-ui-tooltip-anchor');

@@ -1,13 +1,15 @@
 """Engine adapters: how to start an engine and how to check it is ready.
 
-To add an engine, implement a class with build_command() and ready() and register it in ADAPTERS.
+An engine whose record in the registry carries `launch` and `health` needs no Python at all: the
+GenericAdapter builds its command and finds its health address from that record. A class in
+ADAPTERS is only for an engine that cannot say what it needs in a record - MLX wants environment
+variables and an optional KV flag, llama.cpp wants the multimodal projector beside the weights.
 """
 import json
 import os
 import urllib.request
-from pathlib import Path
 
-from .config import Engine, Model
+from .config import APC_DIR, Engine, Model
 
 
 class Adapter:
@@ -25,10 +27,20 @@ class Adapter:
         """Return (is_ready, loaded_model_id or None)."""
         try:
             with urllib.request.urlopen(self.health_url(), timeout=2) as r:
-                d = json.load(r)
+                body = r.read()
         except Exception:
             return False, None
-        if "model_ready" in d:  # mlx_vlm
+        try:
+            d = json.loads(body or b"{}")
+        except ValueError:
+            d = {}
+        if not isinstance(d, dict):
+            d = {}
+        if self.engine.ready == "http_ok":
+            # The server answered at all: that is what "ready" means for an engine that does not
+            # report its state. Used by servers that keep /health minimal.
+            return True, None
+        if self.engine.ready == "model_ready" or "model_ready" in d:  # mlx_vlm
             return bool(d.get("model_ready")), d.get("loaded_model")
         return d.get("status") == "ok", None
 
@@ -56,13 +68,16 @@ class MLXAdapter(Adapter):
         env.update({
             "APC_ENABLED": "1" if apc else "0",
             "APC_DISK_ENABLED": "1",
-            "APC_DISK_PATH": str(Path(os.environ.get("LLM_HUB_APC_DIR", "~/local-llm-hub/cache/apc")).expanduser()),
+            "APC_DISK_PATH": str(APC_DIR),
             "APC_DISK_MAX_GB": str(opts.get("apc_disk_gb", 10)),
             "APC_MEMORY_MAX_GB": str(opts.get("apc_mem_gb", 6)),
             "MLX_VLM_TOKEN_QUEUE_TIMEOUT": "3600",
         })
         argv = [
-            str(self.engine.binary), "--model", str(model.resolve()), "--port", str(self.port),
+            # The server listens on 0.0.0.0 unless it is told otherwise, which would put an API without
+            # a password on the whole local network. This Mac only, like every other engine here.
+            str(self.engine.binary), "--model", str(model.resolve()),
+            "--host", "127.0.0.1", "--port", str(self.port),
             "--max-kv-size", str(opts["ctx"]), "--max-num-seqs", "1",
             "--prefill-step-size", str(opts.get("prefill", 512)),
         ]
@@ -89,8 +104,46 @@ class LlamaCppAdapter(Adapter):
         return model.key
 
 
+class GenericAdapter(Adapter):
+    """An engine described by its record: `launch` is the command, `health` its ready address.
+
+    Placeholders in `launch`: {binary}, {port}, {ctx}, {model}, {prefill}, {model_key}. A part of
+    the command that may not apply is written as a group, {"if": "kv_bits", "args": [...]}, and is
+    left out when that value is empty. A token that resolves to nothing is dropped, so an engine
+    can point the same record at an optional flag.
+    """
+
+    def values(self, model: Model, opts: dict) -> dict:
+        resolved = model.resolve()
+        return {
+            "binary": str(self.engine.binary), "port": str(self.port), "ctx": str(opts.get("ctx")),
+            "model": str(resolved) if resolved else "", "model_key": model.key,
+            "prefill": str(opts.get("prefill", 512)), "kv_bits": str(opts.get("kv_bits") or ""),
+            "ngl": str(opts.get("ngl", 999)),
+        }
+
+    def build_command(self, model, opts):
+        values = self.values(model, opts)
+        argv: list[str] = []
+        for item in self.engine.launch:
+            if isinstance(item, dict):
+                if values.get(str(item.get("if", "")), ""):
+                    argv += [str(a).format(**values) for a in item.get("args", [])]
+                continue
+            argv.append(str(item).format(**values))
+        # A placeholder with no value leaves an empty token behind; the flag it belonged to would
+        # then take the next flag as its argument, so the empty token goes.
+        return [a for a in argv if a != ""], dict(os.environ)
+
+    def health_url(self) -> str:
+        if not self.engine.health:
+            return super().health_url()
+        return self.engine.health.format(port=self.port)
+
+
 ADAPTERS = {"mlx": MLXAdapter, "llamacpp": LlamaCppAdapter}
 
 
 def make_adapter(engine: Engine, port: int) -> Adapter:
-    return ADAPTERS[engine.key](engine, port)
+    """The adapter for this engine: its own class when it has one, its record otherwise."""
+    return ADAPTERS.get(engine.key, GenericAdapter)(engine, port)

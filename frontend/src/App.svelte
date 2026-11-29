@@ -2,7 +2,7 @@
   // Application shell: sidebar on desktop, top bar on narrow screens, and the
   // three sections selected by the hash (#simple, #panel, #components).
   import { onMount } from 'svelte';
-  import { Button, SidebarItem, Tabs, Toaster } from '@monos/ui';
+  import { Button, Container, SidebarItem, Stack, Tabs, Toaster } from '@monos/ui';
   import { themeChoice as themeChoiceStore, cycleTheme } from './lib/theme.js';
   import { view, initRouting, route } from './lib/view.js';
   import {
@@ -28,8 +28,8 @@
     route();
   }
 
-  // The button cycles auto, dark, light.
-  $: themeLabel = 'Theme: ' + ($themeChoiceStore || 'auto');
+  // The button cycles system, dark, light.
+  $: themeLabel = 'Theme: ' + ($themeChoiceStore || 'system');
 
   let runLabel = '';
   $: if ($status) runLabel = runningLabel($status);
@@ -63,35 +63,39 @@
       }
       previous = v;
     });
-    return () => { timers.forEach(clearInterval); unsub(); };
+    // The menu's Settings entry belongs to the page: the shell asks, the hash switches the view.
+    const offMenu = window.desktop?.onMenuCommand?.((command) => {
+      if (command === 'settings') location.hash = '#panel';
+    });
+    return () => { timers.forEach(clearInterval); unsub(); offMenu?.(); };
   });
 </script>
 
 <aside class="sidebar">
   <span class="brand">Local LLM Hub</span>
-  <nav class="tabs" aria-label="Sections">
+  <Stack as="nav" gap="xs" class="tabs" aria-label="Sections">
     <SidebarItem href="#simple" active={$view === 'simple'} class="min-h-11">Simple</SidebarItem>
     <SidebarItem href="#panel" active={$view === 'panel'} class="min-h-11">Settings</SidebarItem>
     <SidebarItem href="#components" active={$view === 'components'} class="min-h-11 max-[640px]:hidden">Programs and models</SidebarItem>
     <SidebarItem href="#components" active={$view === 'components'} class="min-h-11 min-[641px]:hidden">Models</SidebarItem>
-  </nav>
+  </Stack>
   <div class="tabs-pill">
     <Tabs items={tabItems} value={$view} on:change={onTab} variant="pill" label="Sections" />
   </div>
   <div class="side-foot">
     <span class="runinfo">{runLabel}</span>
     <span class="state"><span class="dot {dotClass($status)}"></span><span>{stateText($status)}</span></span>
-    <Button variant="quiet" on:click={cycleTheme} class="side-theme justify-start text-sm min-h-11" title="Light or dark theme">{themeLabel}</Button>
+    <Button variant="quiet" on:click={cycleTheme} class="side-theme justify-start text-sm min-h-11" title="System, dark or light theme">{themeLabel}</Button>
   </div>
 </aside>
 
 <main>
   {#if $view === 'simple'}
-    <div class="view-simple"><Simple /></div>
+    <Container size="md" padded={false}><Simple /></Container>
   {:else if $view === 'panel'}
-    <div class="view-panel"><Settings /></div>
+    <Container size="lg" padded={false}><Settings /></Container>
   {:else}
-    <div class="view-components"><ComponentsView /></div>
+    <Container size="lg" padded={false}><ComponentsView /></Container>
   {/if}
 </main>
 

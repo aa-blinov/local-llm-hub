@@ -50,7 +50,8 @@ def test_unknown_engine_is_rejected(tmp_path):
     reg_file, user_file = _registry(tmp_path)
     reg = load(reg_file, user_file)
     with pytest.raises(ModelAddError, match="not available"):
-        add_user_model(reg, "org/Demo", path=user_file, inspect=lambda r: ("llamacpp", 1.0))
+        # An engine no registry ships: the panel has no way to run the files.
+        add_user_model(reg, "org/Demo", path=user_file, inspect=lambda r: ("unknown-engine", 1.0))
 
 
 def test_remove_only_touches_user_models(tmp_path):

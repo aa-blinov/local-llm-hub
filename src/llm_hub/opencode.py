@@ -24,9 +24,14 @@ def _load() -> dict:
         raise ValueError(f"the opencode config is not valid JSON (does it contain comments?): {e}")
 
 
-def _model_id(reg: Registry, key: str) -> str | None:
+def _model_id(reg: Registry, key: str, engine: str | None = None) -> str | None:
+    """The id the engine expects: MLX answers to the model folder, every other server to the key.
+
+    The engine is the one that runs, not the model's own: the same folder can be served by mlx-lm or
+    Rapid-MLX, and those two take the key.
+    """
     m = reg.models[key]
-    if m.engine == "mlx":
+    if (engine or m.engine) == "mlx":
         p = m.resolve()
         return str(p) if p else None
     return key
@@ -57,10 +62,16 @@ def sync_config(reg: Registry, sup, requested_ctx: int | None = None) -> dict:
         return {"ok": False, "error": str(e)}
     # The context the user picked on the page wins; the running engine is only used when nothing was sent.
     running_ctx = (sup.opts or {}).get("ctx") if sup.status()["running"] else None
-    ctx = int(requested_ctx or running_ctx or reg.default.get("ctx", 131072))
+    try:
+        ctx = int(requested_ctx or running_ctx or reg.default.get("ctx", 131072))
+    except (TypeError, ValueError):
+        return {"ok": False, "error": "the context length must be a number. Pick one in the conversation length list."}
     models = {}
+    running = sup.status()
+    running_engine = running.get("engine") if running.get("running") else None
+    running_key = running.get("model") if running.get("running") else None
     for key, m in reg.models.items():
-        mid = _model_id(reg, key)
+        mid = _model_id(reg, key, running_engine if running_key == key else None)
         if mid is None:
             continue
         models[mid] = {

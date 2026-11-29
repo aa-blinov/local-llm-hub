@@ -1,3 +1,7 @@
+<script context="module">
+  let counter = 0;
+</script>
+
 <script>
   /**
    * A panel that rises from the bottom edge, the phone form of a modal. It is a
@@ -6,9 +10,11 @@
    * the handle past `dismissDistance` closes it too. `snap` caps the height:
    * `half` is half the screen, `full` leaves a strip of the page above.
    */
+  import { TABBABLE } from '../floating.js';
+  import { fade, sheet } from '../motion.js';
+  import { closeOverlay, isTopModal, isTopOverlay, openOverlay } from '../overlay-stack.js';
+  import { scrollLock } from '../scroll-lock.js';
   import { createEventDispatcher, onDestroy, tick } from 'svelte';
-
-  let counter = 0;
 
   export let open = false;
   export let title = '';
@@ -31,31 +37,27 @@
   let panel;
   let lastFocused = null;
   let wasOpen = false;
-  let previousOverflow = '';
   let dragStart = null;
   let dragOffset = 0;
 
   function focusables() {
     if (!panel) return [];
-    return [
-      ...panel.querySelectorAll(
-        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      ),
-    ].filter((element) => element.offsetParent !== null || element === document.activeElement);
+    return [...panel.querySelectorAll(TABBABLE)].filter(
+      (element) => element.offsetParent !== null || element === document.activeElement,
+    );
   }
 
+  const token = {};
+
   async function activate() {
+    openOverlay(token, { modal: true });
     lastFocused = typeof document !== 'undefined' ? document.activeElement : null;
-    if (typeof document !== 'undefined') {
-      previousOverflow = document.body.style.overflow;
-      document.body.style.overflow = 'hidden';
-    }
     await tick();
     panel?.focus();
   }
 
   function deactivate() {
-    if (typeof document !== 'undefined') document.body.style.overflow = previousOverflow;
+    closeOverlay(token);
     if (lastFocused && typeof lastFocused.focus === 'function') lastFocused.focus();
     lastFocused = null;
     dragStart = null;
@@ -71,8 +73,10 @@
     deactivate();
   }
 
+  // Unmounted while open (a route change, say): focus goes back to the opener
+  // instead of falling to the page, as it does from Modal.
   onDestroy(() => {
-    if (wasOpen && typeof document !== 'undefined') document.body.style.overflow = previousOverflow;
+    if (wasOpen) deactivate();
   });
 
   function requestClose() {
@@ -83,11 +87,14 @@
   function onKeydown(event) {
     if (!open) return;
     if (event.key === 'Escape' && closeOnEscape) {
+      if (!isTopOverlay(token)) return;
+      // A list or menu inside already took this Escape for itself.
+      if (event.defaultPrevented) return;
       event.preventDefault();
       requestClose();
       return;
     }
-    if (event.key !== 'Tab') return;
+    if (event.key !== 'Tab' || !isTopModal(token)) return;
     const all = focusables();
     if (!all.length) {
       event.preventDefault();
@@ -127,20 +134,25 @@
 <svelte:window on:keydown={onKeydown} />
 
 {#if open}
-  <div class="fixed inset-0 z-modal">
-    {#if closeOnBackdrop}
-      <button
-        type="button"
-        tabindex="-1"
-        aria-label={closeLabel}
-        class="absolute inset-0 h-full w-full cursor-default bg-black/20 backdrop-blur-sm"
-        on:click={requestClose}
-      ></button>
-    {:else}
-      <div class="absolute inset-0 h-full w-full bg-black/20 backdrop-blur-sm" aria-hidden="true"></div>
-    {/if}
-    <section
+  <div use:scrollLock class="fixed inset-0 z-modal">
+    <!-- The fade sits on a wrapper in the open block, so it runs as a local transition. -->
+    <div class="absolute inset-0" in:fade out:fade>
+      {#if closeOnBackdrop}
+        <button
+          type="button"
+          tabindex="-1"
+          aria-label={closeLabel}
+          class="absolute inset-0 h-full w-full cursor-default bg-scrim backdrop-blur-sm"
+          on:click={requestClose}
+        ></button>
+      {:else}
+        <div class="absolute inset-0 h-full w-full bg-scrim backdrop-blur-sm" aria-hidden="true"></div>
+      {/if}
+    </div>
+    <div
       bind:this={panel}
+      in:sheet={{ side: 'bottom' }}
+      out:sheet={{ side: 'bottom' }}
       role="dialog"
       aria-modal="true"
       aria-labelledby={title ? titleId : undefined}
@@ -181,29 +193,14 @@
           </div>
         {/if}
       </div>
-    </section>
+    </div>
   </div>
 {/if}
 
 <style>
+  /* The drag offset snaps back on the kit's curve; the entrance and exit are
+     the shared sheet transition. */
   .ui-sheet {
-    animation: ui-sheet-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
-    transition: transform 160ms ease-out;
-  }
-  @keyframes ui-sheet-in {
-    from {
-      opacity: 0.6;
-      transform: translateY(100%);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .ui-sheet {
-      animation: none;
-      transition: none;
-    }
+    transition: transform var(--ui-duration-fast) var(--ui-ease-out);
   }
 </style>

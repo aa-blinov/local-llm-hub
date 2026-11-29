@@ -79,8 +79,8 @@ say "Environment"
 uv pip install --python .venv/bin/python -e .
 
 if [[ $NEED_MLX -eq 1 ]]; then
-  say "MLX (mlx-vlm, torch)"
-  uv pip install --python .venv/bin/python "git+https://github.com/internet-projects/inkling2-mlx@v0.2.4" torch torchvision
+  say "MLX (mlx-vlm)"
+  uv pip install --python .venv/bin/python mlx-vlm
   echo "mlx_vlm.server: $(test -x .venv/bin/mlx_vlm.server && echo OK || echo missing)"
 else
   echo "MLX skipped (selected $ENGINE)"

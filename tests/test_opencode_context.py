@@ -18,7 +18,7 @@ def _sync(monkeypatch, tmp_path, sup, requested=None):
     target = tmp_path / "opencode.jsonc"
     monkeypatch.setattr(opencode, "OPENCODE_CONFIG", target)
     # Model files are not present in CI; give every registry entry a fixed id so the entries are written.
-    monkeypatch.setattr(opencode, "_model_id", lambda reg, key: f"test/{key}")
+    monkeypatch.setattr(opencode, "_model_id", lambda reg, key, engine=None: f"test/{key}")
     result = opencode.sync_config(load(), sup, requested)
     written = json.loads(target.read_text(encoding="utf-8"))
     return result, written

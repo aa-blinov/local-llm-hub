@@ -26,7 +26,10 @@
       .sort((a, b) => a - b);
     const result = [];
     for (let index = 0; index < wanted.length; index += 1) {
-      if (index > 0 && wanted[index] - wanted[index - 1] > 1) result.push('gap');
+      const step = index > 0 ? wanted[index] - wanted[index - 1] : 1;
+      // An ellipsis standing for one page would take as much room as the page.
+      if (step === 2) result.push(wanted[index] - 1);
+      else if (step > 2) result.push('gap');
       result.push(wanted[index]);
     }
     return result;
@@ -45,10 +48,10 @@
     type="button"
     aria-label={previousLabel}
     disabled={current <= 1}
-    class="inline-flex h-9 min-w-9 items-center justify-center rounded-ui text-ink-soft transition-colors duration-fast hover:text-ink disabled:cursor-not-allowed disabled:opacity-30 max-sm:h-11 max-sm:min-w-11"
+    class="inline-flex h-9 min-w-9 items-center justify-center rounded-ui text-ink-soft transition-colors duration-fast hover:text-ink disabled:cursor-not-allowed disabled:opacity-30 max-sm:h-11 touch:h-11 max-sm:min-w-11 touch:min-w-11"
     on:click={() => go(current - 1)}
   >
-    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <svg class="h-4 w-4 rtl:-scale-x-100" viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <path d="m14 6-6 6 6 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
     </svg>
   </button>
@@ -63,7 +66,7 @@
         <button
           type="button"
           aria-current={number === current ? 'page' : undefined}
-          class="inline-flex h-9 min-w-9 items-center justify-center rounded-ui px-1 text-xs tabular-nums transition-colors duration-fast max-sm:h-11 max-sm:min-w-11 {number ===
+          class="inline-flex h-9 min-w-9 items-center justify-center rounded-ui px-1 text-xs tabular-nums transition-colors duration-fast max-sm:h-11 touch:h-11 max-sm:min-w-11 touch:min-w-11 {number ===
           current
             ? 'font-bold text-ink'
             : 'text-ink-soft hover:text-ink'}"
@@ -83,10 +86,10 @@
     type="button"
     aria-label={nextLabel}
     disabled={current >= total}
-    class="inline-flex h-9 min-w-9 items-center justify-center rounded-ui text-ink-soft transition-colors duration-fast hover:text-ink disabled:cursor-not-allowed disabled:opacity-30 max-sm:h-11 max-sm:min-w-11"
+    class="inline-flex h-9 min-w-9 items-center justify-center rounded-ui text-ink-soft transition-colors duration-fast hover:text-ink disabled:cursor-not-allowed disabled:opacity-30 max-sm:h-11 touch:h-11 max-sm:min-w-11 touch:min-w-11"
     on:click={() => go(current + 1)}
   >
-    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <svg class="h-4 w-4 rtl:-scale-x-100" viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <path d="m10 6 6 6-6 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
     </svg>
   </button>

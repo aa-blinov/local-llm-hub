@@ -1,16 +1,19 @@
 """Background model downloads from Hugging Face, with progress and resume.
 
 snapshot_download resumes unfinished files (*.incomplete) on a repeated run.
-Progress is the size of blobs in the cache relative to the repository size from the API.
+Progress is the size of the finished blobs in the cache relative to the repository size from the API.
 """
 import json
 import os
+import subprocess
+import sys
 import threading
 import time
 import urllib.request
 from pathlib import Path
 
 from .config import Model
+from .procs import kill_group
 
 
 def _hf_cache_root() -> Path:
@@ -33,11 +36,18 @@ def repo_size_bytes(repo: str) -> int | None:
 
 
 def _dir_bytes(p: Path) -> int:
+    """Bytes on disk in this folder, leaving out unfinished files.
+
+    snapshot_download writes into *.incomplete until a file is complete, so counting those
+    made the progress bar claim more than was actually downloaded.
+    """
     total = 0
     if not p.exists():
         return 0
     for root, _, files in os.walk(p):
         for name in files:
+            if name.endswith(".incomplete"):
+                continue
             try:
                 total += os.path.getsize(os.path.join(root, name))
             except OSError:
@@ -80,11 +90,11 @@ class DownloadManager:
         return {"ok": True}
 
     def _run(self, key: str, repo: str, job: dict):
-        import subprocess
-        import sys
         from .settings import hf_cache_root, hf_token
         try:
             job["total_bytes"] = repo_size_bytes(repo)
+            if job["state"] == "cancelled":
+                return  # cancelled while the size was being read: no worker is started at all
             env = dict(os.environ)
             token = hf_token()
             if token:
@@ -94,6 +104,8 @@ class DownloadManager:
                 env=env, stderr=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True,
                 start_new_session=True)  # own process group, so cancel can stop it and its children
             job["proc"] = proc
+            if job["state"] == "cancelled":
+                kill_group(proc)  # cancelled a moment before the process existed
             _, err = proc.communicate()
             if job["state"] == "cancelled":
                 return
@@ -116,12 +128,7 @@ class DownloadManager:
                 return {"ok": False, "error": "no download is running for this model"}
             job["state"] = "cancelled"
             proc = job.get("proc")
-        if proc is not None and proc.poll() is None:
-            import signal
-            try:
-                os.killpg(proc.pid, signal.SIGTERM)
-            except OSError:
-                proc.terminate()
+        kill_group(proc)
         return {"ok": True}
 
     def status(self, model: Model) -> dict:

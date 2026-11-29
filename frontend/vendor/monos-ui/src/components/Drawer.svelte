@@ -1,13 +1,19 @@
+<script context="module">
+  let counter = 0;
+</script>
+
 <script>
   /**
    * A panel that slides in from the side. It is a modal dialog: focus is held,
    * the page does not scroll, Escape closes it, and focus returns to whatever
    * opened it. Use it for navigation or a long filter form on a phone.
    */
+  import { TABBABLE } from '../floating.js';
+  import { fade, sheet } from '../motion.js';
+  import { closeOverlay, isTopModal, isTopOverlay, openOverlay } from '../overlay-stack.js';
+  import { scrollLock } from '../scroll-lock.js';
   import { createEventDispatcher, onDestroy, tick } from 'svelte';
   import IconButton from './IconButton.svelte';
-
-  let counter = 0;
 
   export let open = false;
   export let title = '';
@@ -30,29 +36,25 @@
   let panel;
   let lastFocused = null;
   let wasOpen = false;
-  let previousOverflow = '';
 
   function focusables() {
     if (!panel) return [];
-    return [
-      ...panel.querySelectorAll(
-        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      ),
-    ].filter((element) => element.offsetParent !== null || element === document.activeElement);
+    return [...panel.querySelectorAll(TABBABLE)].filter(
+      (element) => element.offsetParent !== null || element === document.activeElement,
+    );
   }
 
+  const token = {};
+
   async function activate() {
+    openOverlay(token, { modal: true });
     lastFocused = typeof document !== 'undefined' ? document.activeElement : null;
-    if (typeof document !== 'undefined') {
-      previousOverflow = document.body.style.overflow;
-      document.body.style.overflow = 'hidden';
-    }
     await tick();
     panel?.focus();
   }
 
   function deactivate() {
-    if (typeof document !== 'undefined') document.body.style.overflow = previousOverflow;
+    closeOverlay(token);
     if (lastFocused && typeof lastFocused.focus === 'function') lastFocused.focus();
     lastFocused = null;
   }
@@ -66,8 +68,10 @@
     deactivate();
   }
 
+  // Unmounted while open (a route change, say): focus goes back to the opener
+  // instead of falling to the page, as it does from Modal.
   onDestroy(() => {
-    if (wasOpen && typeof document !== 'undefined') document.body.style.overflow = previousOverflow;
+    if (wasOpen) deactivate();
   });
 
   function requestClose() {
@@ -78,11 +82,14 @@
   function onKeydown(event) {
     if (!open) return;
     if (event.key === 'Escape' && closeOnEscape) {
+      if (!isTopOverlay(token)) return;
+      // A list or menu inside already took this Escape for itself.
+      if (event.defaultPrevented) return;
       event.preventDefault();
       requestClose();
       return;
     }
-    if (event.key !== 'Tab') return;
+    if (event.key !== 'Tab' || !isTopModal(token)) return;
     const all = focusables();
     if (!all.length) {
       event.preventDefault();
@@ -104,38 +111,42 @@
 <svelte:window on:keydown={onKeydown} />
 
 {#if open}
-  <div class="fixed inset-0 z-modal">
-    {#if closeOnBackdrop}
-      <button
-        type="button"
-        tabindex="-1"
-        aria-label={closeLabel}
-        class="absolute inset-0 h-full w-full cursor-default bg-black/20 backdrop-blur-sm"
-        on:click={requestClose}
-      ></button>
-    {:else}
-      <div class="absolute inset-0 h-full w-full bg-black/20 backdrop-blur-sm" aria-hidden="true"></div>
-    {/if}
-    <section
+  <div use:scrollLock class="fixed inset-0 z-modal">
+    <!-- The fade sits on a wrapper in the open block, so it runs as a local transition. -->
+    <div class="absolute inset-0" in:fade out:fade>
+      {#if closeOnBackdrop}
+        <button
+          type="button"
+          tabindex="-1"
+          aria-label={closeLabel}
+          class="absolute inset-0 h-full w-full cursor-default bg-scrim backdrop-blur-sm"
+          on:click={requestClose}
+        ></button>
+      {:else}
+        <div class="absolute inset-0 h-full w-full bg-scrim backdrop-blur-sm" aria-hidden="true"></div>
+      {/if}
+    </div>
+    <div
       bind:this={panel}
+      in:sheet={{ side: side === 'left' ? 'left' : 'right' }}
+      out:sheet={{ side: side === 'left' ? 'left' : 'right' }}
       role="dialog"
       aria-modal="true"
       aria-labelledby={title ? titleId : undefined}
       aria-describedby={description ? descriptionId : undefined}
       tabindex="-1"
-      class="ui-drawer absolute inset-y-0 {side === 'left'
+      class="absolute inset-y-0 {side === 'left'
         ? 'left-0 border-r'
         : 'right-0 border-l'} w-full overflow-y-auto border-line bg-canvas p-6 text-ink shadow-overlay outline-none {sizes[
         size
       ] || sizes.md} {className}"
-      style="--ui-drawer-from: {side === 'left' ? '-100%' : '100%'};"
     >
       <IconButton
         label={closeLabel}
         variant="ghost"
         size="sm"
         tooltipText=""
-        class="absolute right-3 top-3"
+        class="absolute end-3 top-3"
         on:click={requestClose}
       >
         <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -144,7 +155,7 @@
       </IconButton>
 
       {#if title}
-        <h2 id={titleId} class="pr-10 text-lg font-bold tracking-tight">{title}</h2>
+        <h2 id={titleId} class="pe-10 text-lg font-bold tracking-tight">{title}</h2>
       {/if}
       {#if description}
         <p id={descriptionId} class="mt-1.5 text-xs leading-relaxed text-ink-soft">{description}</p>
@@ -159,27 +170,6 @@
           <slot name="footer" />
         </div>
       {/if}
-    </section>
+    </div>
   </div>
 {/if}
-
-<style>
-  .ui-drawer {
-    animation: ui-drawer-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-  @keyframes ui-drawer-in {
-    from {
-      opacity: 0.6;
-      transform: translateX(var(--ui-drawer-from));
-    }
-    to {
-      opacity: 1;
-      transform: translateX(0);
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .ui-drawer {
-      animation: none;
-    }
-  }
-</style>

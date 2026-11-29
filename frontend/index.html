@@ -6,12 +6,23 @@
     <title>Local LLM Hub</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23458588'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23fbf1c7'/%3E%3C/svg%3E" />
     <script>
-      // Apply the saved theme before the first paint, so nothing flashes.
-      // The kit's themes.css reads data-mode on the root element.
+      // In the window the system title bar is hidden: the page keeps a strip at the top for the
+      // traffic lights and drags the window by it (frontend/src/app.css). A browser has no strip.
+      if (window.desktop) {
+        document.documentElement.dataset.shell = 'electron';
+        document.documentElement.style.setProperty('--shell-titlebar', window.desktop.titlebarHeight + 'px');
+      }
+    </script>
+    <script>
+      // Apply the saved appearance before the first paint, so nothing flashes. The kit's themes.css
+      // reads data-theme (the palette) and data-mode (light, dark or the system's) on the root.
       try {
         var savedTheme = localStorage.getItem("theme") || "";
-        document.documentElement.dataset.theme = "catppuccin";
-        document.documentElement.dataset.mode = savedTheme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        // Gruvbox is the panel's palette, and the mode is the person's choice: "system" by
+        // default, which the kit resolves in CSS, so nothing here reads a media query.
+        var mode = savedTheme === "light" || savedTheme === "dark" ? savedTheme : "system";
+        document.documentElement.dataset.theme = "gruvbox";
+        document.documentElement.dataset.mode = mode;
       } catch (e) {}
     </script>
   </head>

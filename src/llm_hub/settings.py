@@ -6,14 +6,16 @@ Fields:
   download_dir   — folder for new model downloads; empty = default Hugging Face cache
   hf_token       — Hugging Face token for gated models; empty = not used
   swap_warn_gb   — swap size above which a warning is shown
+  theme          — system | dark | light. Kept here so it survives a new port, which is how the window
+                   starts the panel: `localStorage` belongs to the address, and the address changes.
 """
 import json
 import os
 from pathlib import Path
 
-from .config import ROOT
+from .config import HOME
 
-SETTINGS_PATH = ROOT / "config" / "settings.json"
+SETTINGS_PATH = HOME / "config" / "settings.json"
 DEFAULT_HF_HUB = Path(os.environ.get("HF_HOME", Path.home() / ".cache" / "huggingface")) / "hub"
 DEFAULTS = {
     "autostart": False,
@@ -21,6 +23,7 @@ DEFAULTS = {
     "download_dir": "",
     "hf_token": "",
     "swap_warn_gb": 12,
+    "theme": "system",  # system | dark | light, kept here because the window changes its port
 }
 
 
@@ -42,6 +45,8 @@ def save(changes: dict) -> dict:
     data["swap_warn_gb"] = float(data["swap_warn_gb"])
     if data["start_view"] not in ("simple", "panel", "components"):
         data["start_view"] = "simple"
+    if data.get("theme") not in ("system", "dark", "light"):
+        data["theme"] = "system"
     SETTINGS_PATH.parent.mkdir(parents=True, exist_ok=True)
     tmp = SETTINGS_PATH.with_suffix(".tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

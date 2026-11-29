@@ -11,6 +11,13 @@
   --ui-text-whisper: 0.6875rem; /* 11px */
   --ui-text-whisper-lg: 0.75rem; /* 12px */
 
+  /* Display steps, for a marketing heading only; body type stays on Tailwind's
+     scale. Each grows with the window between a rem floor and a rem ceiling, so
+     a phone gets a heading that fits and a host that zooms still scales it. */
+  --ui-text-display-sm: clamp(1.75rem, 1.35rem + 1.7vw, 2.5rem); /* 28 to 40px */
+  --ui-text-display-md: clamp(2.125rem, 1.5rem + 2.7vw, 3.5rem); /* 34 to 56px */
+  --ui-text-display-lg: clamp(2.5rem, 1.6rem + 3.9vw, 4.5rem); /* 40 to 72px */
+
   --ui-control-xs: 1.5rem; /* 24px */
   --ui-control-sm: 1.75rem; /* 28px */
   --ui-control-md: 2rem; /* 32px */
@@ -40,6 +47,15 @@
 
   --ui-duration-fast: 150ms;
   --ui-duration-base: 200ms;
+  /* Exits are quicker than entrances: what leaves should not hold the eye. */
+  --ui-duration-exit: 110ms;
+
+  /* One motion language, the curves Radix, Vercel and Apple settled on: an
+     entrance starts fast and lands softly (expo out), an exit accelerates away,
+     and a move between two places eases at both ends. */
+  --ui-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ui-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ui-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
 
   /* Notch and home-indicator insets. They are 0 off a phone, so a mobile bar
      can pad itself with them without a media query. */
@@ -49,14 +65,42 @@
   --ui-safe-left: env(safe-area-inset-left, 0px);
   --ui-bar-height: 3.25rem; /* 52px, the height of a phone top or bottom bar */
 
+  /* The veil behind a dialog. Black at a fifth in every theme: it dims the page
+     the same way on paper and on a dark desk. */
+  --ui-scrim: rgb(0 0 0 / 0.2);
+  /* Behind a video's picture: black in every theme, so letterboxing is the film's
+     frame and never a grey card. */
+  --ui-media: rgb(0 0 0);
+
   --ui-z-menu: 40;
   --ui-z-modal: 50;
   --ui-z-tooltip: 60;
+}
 
-  /* Derived from the theme; they follow --ui-ink and --ui-ink-soft lazily. */
+/* Derived from the theme. A custom property resolves its var() where it is
+   declared and children inherit the result, so these are declared again on
+   every element that sets a theme or a mode: a themed region below the root
+   (a dark card, a preview) gets edges and a focus ring from its own palette. */
+:root,
+[data-theme],
+[data-mode] {
   --ui-line-strong: color-mix(in srgb, var(--ui-ink-soft) 40%, transparent);
+  /* The edge of a control: a field's underline, a checkbox, a switch track. It
+     clears 3:1 on the page and on a card in every theme (WCAG 1.4.11); the
+     hairline stays for cards, dividers and tables, which are not controls. */
+  --ui-line-control: color-mix(in srgb, var(--ui-ink-soft) 78%, transparent);
   --ui-focus: color-mix(in srgb, var(--ui-ink) 85%, transparent);
   --ui-selection: color-mix(in srgb, var(--ui-accent) 22%, transparent);
+  /* Chart series, in order. The readable status colours clear 4.5:1 on the page
+     and on a card, well past the 3:1 a line or a bar needs (WCAG 1.4.11); the
+     sixth is the secondary ink. A seventh series repeats the first colour, and
+     its marker shape still sets it apart. */
+  --ui-chart-1: var(--ui-accent-text);
+  --ui-chart-2: var(--ui-warning-text);
+  --ui-chart-3: var(--ui-success-text);
+  --ui-chart-4: var(--ui-info-text);
+  --ui-chart-5: var(--ui-danger-text);
+  --ui-chart-6: var(--ui-ink-soft);
 }
 
 /* A host picks a face with data-font on the root. The faces are in fonts.css;
@@ -74,4 +118,14 @@
 :root[data-font='pixel'],
 [data-font='pixel'] {
   --ui-font: 'Medeo Pixel', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* A person who asked the system for less motion gets state changes without
+   travel. Durations collapse, so every transition in the kit follows. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ui-duration-fast: 0ms;
+    --ui-duration-base: 0ms;
+    --ui-duration-exit: 0ms;
+  }
 }

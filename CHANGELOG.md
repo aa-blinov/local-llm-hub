@@ -2,6 +2,210 @@
 
 All notable changes. Newest versions first, in the Keep a Changelog format.
 
+## [1.0.0] - 2026-11-29
+
+### Added
+
+- A macOS window on Electron, the same stack as the Monos application the interface kit comes from: `electron/main.cjs` starts the panel, waits until it answers, shows the page and stops the panel when the window closes. `npm start` runs it; `npm run dist:mac` packages it with electron-builder into a dmg. The page, the interface and the API are untouched: the window has no interface of its own.
+- An application icon for the window, drawn in code (`scripts/generate-app-icons.mjs`) in the Gruvbox palette: the panel's status line, a dot beside its word, on the same paper. Written by `npm run icons` into `build/icon.icns` at every size from 16 to 1024 px.
+- `scripts/adhoc-sign.cjs` signs a packaged build ad hoc when no Developer ID is present, so `codesign --verify` passes and macOS reports an unidentified developer instead of a damaged application.
+- `LLM_HUB_HOME` moves everything the panel writes - settings, logs, cache, installed programs - out of the folder that holds the code, which an application bundle needs. A clone is unchanged: without the variable the two folders are the same.
+- `LLM_HUB_UI_PORT` sets the panel port, so the window can take a free one and run beside an installed panel.
+- The window behaves the way a Mac application does. The system's title bar is hidden and the strip above the sidebar belongs to the window: the traffic lights sit in it, dragging it moves the window, and nothing under it loses a click. The menu bar carries About, Settings (⌘,), Services, Hide and Quit, Edit, View, Window, and a Help menu with the documentation, the issue list, the folder the panel writes and the log (⌘L); the Dock menu opens the same folder and log, and the About panel shows the icon and the version.
+- The window opens where it was left: size and place are saved beside the Chromium profile, and a place that no screen holds any more is dropped instead of leaving the window out of reach.
+- The window follows the page's appearance. Choosing system, dark or light in the panel also sets the appearance of the window's own dialogs and of the colour behind the first paint, so opening it does not flash white in the dark.
+- The window survives a sleep and a stopped panel: after a wake it asks the panel whether it still answers, starts it again with a new port when it does not, and points the page at it. A panel that stops on its own is started again once without a word; a second stop shows the log. A page that dies is reloaded once.
+- `electron/entitlements.mac.plist` holds the two entitlements the hardened runtime needs, ready for the day the build is signed with a Developer ID.
+- Every form field is the kit's own: `Select`, `TextField` and `TextArea` carry the label and the hint themselves, 22 fields across the two views, and the hint that explains a field now sits under it rather than above. The panel no longer contains a hand-written `<label>`.
+- Free memory, in the Memory block of the Settings view: one button hands back the RAM the system keeps
+as a cache of files and closed programs. `src/llm_hub/maintenance.py` runs `/usr/sbin/purge` through
+macOS's own password dialog instead of holding a password of its own, so the command is visible in the
+dialog and nothing is stored. Swap is a different thing and the block says so: no supported command
+empties it, it shrinks when the programs that own it exit and only a restart clears it - the panel does
+not pretend to do it.
+- The Status card says how long the program has been running and what the last answer was: `Running
+for` counts up from the start, `Last answer` keeps the speed, the number of tokens, the seconds and the
+time of the last test chat, so a program that answers slowly looks slow without opening the log.
+- Several model folders at once, and one model folder on its own: the path field takes one path per line
+and adds them all in one request, and a folder that is a single model adds exactly that model, because
+the search stops at the first model it meets. A path that is missing or already in the list is named in
+a sentence while the other paths are still added.
+
+### Changed
+
+- The interface kit moves from monos-ui 2.1.0 to 3.3.1: 144 components instead of 53, motion curves, control edges at 3:1 contrast, logical sides for right-to-left text, and a `data-font` switch. The panel keeps its own look at first - one filled action per block, frames for the rest - and the ranks are settled further down.
+- The interface kit moves on to monos-ui 3.4.0: buttons and icon buttons can be links, `Link` is a text link outside prose, and `Sparkline` and `ScatterChart` join the charts. Nothing the panel uses changed its look; the screens were compared pixel by pixel before and after and only the live figures differed.
+- The panel is a hub of the MLX servers that are around now, not only of the one it shipped with: `mlx-lm` (Apple's own) and
+`rapid-mlx` (tool calling for coding agents) join MLX and llama.cpp, each installed and removed with the same two buttons and
+each with the same log, state and ready check. A new kind of recipe, `brew`, installs a Homebrew program, which is how the
+engines that do not ship on PyPI arrive. `docs/adding-an-engine.md` names all three kinds.
+- A model says which engines can run it. A folder of MLX 4-bit weights runs on MLX, on mlx-lm and on Rapid-MLX, so the list
+offers it under each of them and the start request carries the chosen engine: one download serves three servers. A model that
+names no engines keeps running on its own, as before.
+- The MLX engine comes from upstream `mlx-vlm` on PyPI, not from a fork pinned to a tag. The fork brought `torch` and
+`torchvision` into the panel's own Python and removed them again on the way out, which is a package the panel never
+asked for in an environment that is not its own to empty. A `pip` record now names a package, a source that exists
+only as a repository is pinned to a full commit, and `scripts/bootstrap.sh` installs the same thing the button does.
+- An engine is a record in `config/registry.json` instead of a branch in the Python: how it installs (`pip` or a
+`source` build), how it is removed, the command that starts it, the address that says it is ready, and the line the
+list shows. MLX and llama.cpp moved into records without changing what they install, so a third engine - one of the
+OpenAI-compatible MLX servers, or g13 - is an entry, not code. `docs/adding-an-engine.md` is the recipe.
+- A model does not say its engine twice: the line already ends with it - `Qwen 3.6 35B-A3B, OptiQ 4-bit (MLX)` -
+so the note under it names only where the model came from, `repository mlx-community/...` or `in a model folder`.
+The choice between the engines that can run the model belongs to the start dialog, not to a note that repeated the
+same word three times.
+- A running build no longer writes into its own bundle. The panel's bytecode went beside its code, inside
+`Contents/Resources`, and the first launch of a signed application therefore changed a sealed file. The cache moves
+to the data folder (`PYTHONPYCACHEPREFIX`) and the build copies no `__pycache__` at all, so `codesign --verify` passes
+before and after the application runs.
+- A packaged build finds the registry it carries. Inside the bundle the package sits in
+`Contents/Resources/llm_hub`, so the code folder is `Contents` and the file copied beside the package was never
+looked at: a fresh install had no engines and the panel stopped with a missing-file error. The search checks the
+folder above the package, and a data folder is filled from there.
+- The panel answers only pages of its own: a request whose `Host` is not this Mac, or whose `Origin` is another site,
+gets a refusal that says to open the panel instead. The API has no password and sits on a loopback port, and the new
+buttons ask macOS for a password and open Terminal, so a page in another tab must not be able to press them.
+- An older data folder learns newer recipes, not only missing fields: a command, an address or an install step is the
+version's knowledge, so an updated formula reaches an installed application. The path and the offered context lengths
+stay as the machine has them, and a file handed in by a caller - a test, a script - is read as it is.
+- The memory check trims the context of the engine that will really run, not of the model's own engine: a model whose
+weights run on MLX can be started on a server that ignores the context, and it no longer receives a warning about a
+limit that is not in play. A preset carries the engine of its model, not the engine of the last start.
+- A button label is never cut. An action in a row is a flex item, and a flex item shrinks by default: a column a
+few pixels too narrow squeezed the button and hid part of its word. Actions now keep their own width and a row that
+runs out of room puts the next action on a new line, so a narrow window loses nothing. Checked from 900 to 1280 px:
+no clipping at any width, and the pair under `Cache and opencode` stays on one line down to a 341 px column.
+- The two actions under `Cache and opencode` sit at opposite edges of the block instead of one after another on
+the right: `Clear cache` on the left, `Update opencode` on the right, with the width of the column between them. The
+second one loses the word `config` - the heading and the sentence under the pair say what it writes - because two
+labels of that length left no space between them at all.
+- Refresh in the program log is the kit's own `secondary` button and sits in the right corner of its card, on the line
+of the title and aligned with the right edge of the log below it. It used to be a frameless word beside the heading,
+where a hand looked for it in the same place as every other action in the panel.
+- The MLX server now listens on this Mac only. `mlx_vlm.server` binds `0.0.0.0` unless it is told
+otherwise, so the default engine was publishing an API without a password to the whole local network; the launch
+command names `127.0.0.1`, as every other engine here already did.
+- A panel that was killed no longer leaves a loaded model behind. The engine's pid is written beside its log, and a
+panel that starts, or a Start that finds the port taken, stops that process first - only after checking that the pid
+still belongs to the engine, so a stranger is never touched.
+- The window owns the login item. "Start the panel at login" used to write a launchd agent from inside the window,
+which started a second panel with its own data folder and its own model at the next login; the window now registers the
+application through macOS (`setLoginItemSettings`), the page asks it, and the panel writes no agent when it runs in a
+window. The sentence under the checkbox says which of the two happens.
+- The appearance survives a restart of the panel. The window starts the panel on a new port each time, and a theme kept
+in `localStorage` belongs to the address, so every restart put the page back to "system"; the choice is now kept in
+`config/settings.json` and read back when this address has none.
+- One restart at a time in the window, and a healed crash is forgotten: a crash and a wake could both restart the panel
+in the same second, and the second stopped the one the first was waiting for. The check after a sleep waits 15 s instead
+of 3 s, because the status handler asks the engine, the Mac's memory and the cache before it answers - a busy engine used
+to look dead.
+- Cancel means cancel. A download cancelled while the repository size was being read started anyway, and a job cancelled
+between two commands ran the next one; both now check the state before they go on. The Cancel button of a download
+follows the download that is running, not the model that has been selected since.
+- The login checkbox tells the truth in a window built in the repository: macOS starts an installed application, and a
+development window is not one, so the box is disabled and the line under it says to install the application instead of
+promising a start at login that never happens.
+- The Mode select no longer shows the first ready-made set while the fields under it hold something else: until a set is
+chosen, or one matches what is running, it says "Own settings".
+- Two layout rules left the views for named classes: `row-actions end` for a button on a textarea's bottom edge and
+`hint fill` for the sentence that carries a row. A view holds no layout of its own.
+- The Launch card ends with the cache it sets: how much of the conversation starts is on disk, and the button that
+empties it, with the agent that reads the program beside it. Those controls used to sit at the bottom of the Status
+card, which made that card a third longer than Launch and left the launch card with an empty half at its end; the two
+panels are now about the same length, and the screen reads from the mode down to the agent.
+- Settings opens on its two cards instead of on a label that repeated them. "Launch and status" sat above a card
+called Launch and a card called Status: a third name for the same two things, and it looked like it belonged to
+nothing. The two labels further down stay, because General settings and Diagnostics gather cards that say other words.
+- The local API refuses a request from any other program on this Mac as well. The check compared the name but not the
+port, so a dev server or a notebook on `localhost` could call the buttons that ask macOS for a password; the port must
+now be the panel's own.
+- The program list no longer walks the whole Hugging Face cache every six seconds: sizes are read from a scan kept for
+half a minute. An engine installed by `pip` is looked for beside the interpreter that runs the panel, so an install in
+a build with its own Python is reported as done instead of "did not appear".
+- The page recovers from a panel that was restarted: a job that no longer exists closes its log instead of polling a
+404 for ever, a download poll stops after five failed answers and says so, and a preset that names an engine this build
+does not have is ignored instead of throwing.
+- A model that names an engine this build does not know is skipped with the rest of the registry still read, instead of
+stopping the panel or answering 500 after a reload. A chat answer without usage counters is an answer with an unknown
+speed, not a failed request. The opencode config no longer fails on a context that is not a number, and it writes the id
+of the engine that actually runs the model.
+- Vertical space follows one rhythm instead of a different number per element. Inside a card every block is 16 px from
+the next one - a title and its content, a field and the next field, a block and its action row, a chart under its figures -
+24 px opens a group (a sub-heading, a section caption, the next section of the page), and 4 px belongs to a hint under the
+line it explains. The panel used 8, 12 and 16 px for the same kind of gap depending on the block, which is why a column of
+fields looked uneven; nothing in a view sets a vertical margin of its own now, and `.block` is the name for a field that
+follows a block. The four cards of the Simple view are the same card as everywhere else - the kit's large padding and no
+shadow - instead of a smaller one with a shadow.
+- A chart keeps its place while it has nothing to draw: the two trends in the Status card, the swap bar and the
+lines under the Memory buttons hold their height, so nothing moves when a program starts or the first measurement
+arrives.
+- The window no longer mistakes a replaced panel for a crash: a panel that has just been replaced exits after its
+replacement started, and that exit used to kill the new panel and report a failure for something that never failed.
+The window also gives the panel twenty-five seconds to stop its engine before insisting, because a cut-off shutdown
+leaves a loaded model behind in a session of its own.
+- A release is packaged from the Electron already in `node_modules` (`"electronDist"` in the build settings) instead of
+  downloading the same 110 MB on every `npm run dist:mac`. A build now takes a minute and works without a network; the
+  Electron inside the dmg is the one the app runs in development, and `codesign --verify --deep --strict` still passes.
+- A recipe that needs Homebrew says so before a person presses Install, and the panel helps put it there: the row
+reads `needs Homebrew`, and while a program in the list asks for it and the Mac has none, the Programs card carries
+an `Install Homebrew` button. The button opens Terminal on Homebrew's own installer (`brew.sh`'s own command, in a
+file the panel writes into its cache folder), so the password prompt and the progress belong to Homebrew and nothing
+is hidden. The note disappears by itself once Homebrew is there. An installed Homebrew is also found without a
+terminal's `PATH`: `/opt/homebrew/bin` and `/usr/local/bin` are looked in first, which is what an application opened
+from Finder needed.
+- The section that adds folders is called `Where models live` instead of `Model folders`, and its hint says what the
+three cases are: a folder of models, a whole drive, or one model folder itself.
+- A new version of the panel teaches an existing data folder the engine fields it has never seen, so an installed
+application gains a new engine without losing the settings and folder list a person already has.
+- An engine that is new and unproven can say so in its record (`experimental`), and its row says `experimental`
+next to the state.
+- The program log runs to the bottom of the Diagnostics section: its card takes the height of the row and the text
+fills what is left, so the log is one tall block instead of a box the height of a single line. Answer check and history
+share the other column.
+- Diagnostics are the last section of the Settings view and are open: answer check, program log and history used to
+sit in the middle of the page behind a disclosure, so the one place a person looks when something is wrong was the one
+they had to find and open.
+- A trend is drawn with a scale: both charts keep their value axis and start at zero, instead of a sparkline that
+said only that something had moved.
+- The status shows the trend, not only the figure it reads now. The panel keeps five minutes of samples from its own
+poll, and the Status card draws the memory the program uses as a kit `LineChart` while the Memory block draws free memory
+and swap the same way: hover a moment, or move through it with the arrow keys, to read the time and both figures.
+A figure that is missing is a gap in the line, never a zero, so a stopped engine does not look like an engine using
+nothing.
+- The whole panel is on the kit's two scales. Type has four steps and no others: a title at 20 px, body at 14 px, a note at 12 px, and metadata at 11 px upper case and tracked. Before this the panel carried five sizes of its own (14, 15, 16, 18, 20 px) and a paragraph could be any of three. Spacing is the kit's tokens only - 2, 4, 6, 8, 10, 12, 16, 24, 32 px - so a 44 px target is `--ui-control-touch`, not a number in the stylesheet, and every stray 8, 10, 60, 96 and 14.5rem is gone.
+- One layout system: the page column is the kit's `Container`, a column of blocks is `Stack`, and a pair of panels is `Grid min="22rem"`, which stacks them when the window runs out of room. The panel's own `.steps`, `.launch-grid` and `.view-*` rules are deleted, so there is no breakpoint to keep in step with a second grid; `.diag-grid` stays as one class on the Diagnostics grid, where the two columns must stretch to the same height.
+- The root font size is left alone again: writing the body size on `html` had made every `rem` in the kit - its type, its spaces, its control heights - 12 percent smaller than the kit draws them. Body text is set on `body`.
+- Every size the panel writes is in `rem` instead of pixels, so its type, spaces and block heights follow one number - the kit's own 16 px base - rather than standing beside it. Nothing on screen changed size: 14, 15, 16, 18 and 20 px became 0.875, 0.9375, 1, 1.125 and 1.25 rem.
+- Buttons are one size smaller than they looked: the step buttons and Start and Stop drop from `lg` to the kit's `md`, and an action inside a list row is `sm` (28 px), so a row is as tall as its two lines of text and not as its button. `lg` is no longer used anywhere in the panel. The card of a finished step also stops holding a row for a button that is not there: step 1 is its title, its badge and its sentence once the program is installed.
+- Wide rows keep their figures on one line: the size column of a table no longer breaks "18.19 GiB" in two, and the figures of the Settings list keep their own column.
+- The panel paints on the kit's Gruvbox palette instead of Catppuccin: the warm paper, the ink and the aqua accent the panel already had before the kit, and the palette the Monos application uses. The application icon, the colour behind the window's first paint and the dmg background follow it.
+- The appearance is one mode - `system`, `dark` or `light` - written to `data-mode`, and a copy starts on `system`. The kit resolves `system` in CSS (a light block with the dark values repeated inside `prefers-color-scheme`), so the page no longer computes light or dark itself and follows a change of the system setting while it is open.
+- Actions are the kit's buttons, ranked the way the kit ranks them: one filled `primary` per block for the action the step waits for (Install, Download model, Start, Send, Save settings, Add), a framed `secondary` beside it (Stop, Cancel, Copy answer, Remove, Refresh in the log's title, Clear cache, Update opencode), and words without a frame for the lowest rank (Remove from list, the theme in the sidebar). The panel's older rule - a button is a word, so every action was `variant="text"` - is gone; keeping it meant drawing around the kit instead of with it.
+- Action rows sit at the right edge of their block, so the next step is in the same corner on every card and in every step. A row that pairs a note with an action gives the left side to the note.
+- Programs, models, model folders and the models added by repository are the kit's `Table`: a named header, one column per fact, the size aligned to its right edge, the state as a badge, and the action in the last column, in the same right corner as every other action. The rows used to be a grid drawn by hand in `app.css`, which `Table` replaces.
+- The Settings view reads its facts from the kit's `DescriptionList` instead of a grid of rows drawn by hand, and swap - the one figure with a ceiling - is a `Meter` bar that says "2.12 of 3 GiB" at a glance.
+- The Simple view marks a finished step with a `Badge` beside its title, and draws the assistant's answer inside `Prose`, so the text a person reads is set by the kit rather than by the panel's own rules.
+- The Python that installs an engine is now the interpreter that runs the panel (`sys.executable`) instead of `.venv/bin/python` in the project folder, so an installed application can install its engine too.
+- A path written as `./...` in the registry resolves against the data folder, so `./engines/llama.cpp/bin` follows `LLM_HUB_HOME`.
+- `docs/architecture.md` describes the Svelte interface and the bundled fonts instead of the removed single-file page, and documents the prefix cache folder, the data folder and the window.
+- The window is split into files by duty - `titlebar.cjs`, `window-state.cjs`, `menu.cjs`, `preload.cjs` - as in the Monos application, and each has its own test: `npm test` runs them without starting Electron.
+- The bundle declares macOS 12 as its minimum, takes only the arm64 build, and its dmg opens with the application on the left of `/Applications`, on the panel's own paper.
+- The ad-hoc signature carries no hardened runtime: with one, macOS refuses to load the bundled framework ("different Team IDs"), and the application does not start at all. The entitlements stay for the signed build.
+- Diagnostics are a section of the page, open, not a disclosure: answering a question or reading the program log is what a person opens this view for. The confirmation dialog is the kit's own with the cursor starting on Cancel; its `AlertDialog` is not used, because it always draws a framed Cancel and a filled confirm.
+- The page tells the window one thing and asks it nothing else: `electron/preload.cjs` exposes five things - that it is in the window, the platform, the height of the strip, the menu's Settings command and the chosen theme. In return the window denies the page every permission but the clipboard.
+
+### Fixed
+
+- Opening the application from Finder now works: the engines of the clone are found when the settings, logs and cache live in Application Support, and the window does not load a model just because it was opened.
+- A second copy of the application activates the open window instead of starting a second panel on the same data, and the window comes to the front even when another application was in front of it.
+- In automatic mode the page could stay light while the system was dark. A chosen theme overrides the system appearance, and the media query the page read still followed the window, so the two could disagree. The mode is now one word passed to the kit and to the window, and the kit's own `system` block decides light or dark.
+- The window adds the Homebrew folders to `PATH` when they are missing, so an application opened from Finder can still run `uv`, `git` and `cmake` to install an engine.
+- A panel started by the application window no longer outlives it: the window passes its process id, and the panel stops itself when that process is gone, including after a force-quit. Before this, a killed window left the panel running with its port and its loaded model.
+- Cancelling an install or a removal of a program stopped the job but not the command: the cancel raised an error instead of signalling the process, and a build kept running in the background. Cancelling a download had the same shape of mistake and now stops the downloader the same way.
+- The engine writes its prefix cache into the data folder (`cache/apc/`), and the folder in Status and behind Clear cache is the folder the engine uses. A hard-coded path meant a clone under another folder name reported and cleared the wrong directory. `LLM_HUB_APC_DIR` moves both.
+- Download progress counts finished files only: a half-written file no longer pushes the bar past the bytes actually on disk.
+- The size of the prefix cache is measured at most once in ten seconds instead of on every status poll, and Clear cache reports the folder as empty right after clearing it.
+
 ## [0.2.0] - 2026-11-25
 
 ### Added

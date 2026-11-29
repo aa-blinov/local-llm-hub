@@ -1,3 +1,8 @@
+<script context="module">
+  // Module scope, so every instance draws a new number.
+  let counter = 0;
+</script>
+
 <script>
   /**
    * A native range, themed. The thumb is a circle because it is round by
@@ -5,8 +10,6 @@
    * the browser's: arrows, Home/End and PageUp/PageDown all work.
    */
   import { createEventDispatcher } from 'svelte';
-
-  let counter = 0;
 
   export let value = 0;
   export let min = 0;
@@ -17,6 +20,7 @@
   export let hint = '';
   export let error = '';
   export let disabled = false;
+  export let name = '';
   export let showValue = true;
   export let format = null;
 
@@ -55,12 +59,14 @@
   <input
     id={fieldId}
     type="range"
+    name={name || undefined}
     {min}
     {max}
     {step}
     {value}
     {disabled}
     aria-describedby={describedBy}
+    aria-invalid={error ? 'true' : undefined}
     aria-valuetext={String(shown)}
     style="--ui-slider-fill: {percent}%"
     class="ui-slider mt-1 w-full"
@@ -68,9 +74,9 @@
     on:change={onChange}
   />
   {#if error}
-    <p id={errorId} class="mt-1 text-xs text-danger-text" role="alert">{error}</p>
+    <p id={errorId} class="mt-1 text-xs text-danger-text" role="alert"><bdi>{error}</bdi></p>
   {:else if hint}
-    <p id={hintId} class="mt-1 text-xs text-ink-faint">{hint}</p>
+    <p id={hintId} class="mt-1 text-xs text-ink-faint"><bdi>{hint}</bdi></p>
   {/if}
 </div>
 
@@ -82,6 +88,10 @@
     cursor: pointer;
     background: transparent;
   }
+  /* The filled part follows the thumb, which starts on the right in right-to-left text. */
+  .ui-slider:dir(rtl) {
+    --ui-slider-to: left;
+  }
   .ui-slider:disabled {
     cursor: not-allowed;
     opacity: 0.4;
@@ -90,7 +100,7 @@
     height: 4px;
     border-radius: var(--ui-radius);
     background: linear-gradient(
-      to right,
+      to var(--ui-slider-to, right),
       var(--ui-ink) 0,
       var(--ui-ink) var(--ui-slider-fill),
       var(--ui-surface-2) var(--ui-slider-fill),
@@ -103,7 +113,7 @@
     height: 16px;
     width: 16px;
     margin-top: -6px;
-    border: 2px solid var(--ui-canvas);
+    border: 2px solid var(--ui-bg);
     border-radius: 9999px;
     background: var(--ui-ink);
   }
@@ -120,7 +130,7 @@
   .ui-slider::-moz-range-thumb {
     height: 16px;
     width: 16px;
-    border: 2px solid var(--ui-canvas);
+    border: 2px solid var(--ui-bg);
     border-radius: 9999px;
     background: var(--ui-ink);
   }

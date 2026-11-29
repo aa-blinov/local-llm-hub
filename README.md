@@ -32,7 +32,7 @@ The installer creates the environment, installs the packages, builds llama.cpp w
 
 ## What it does
 
-- **Two engines.** MLX (`mlx_vlm.server`) for models in MLX format and llama.cpp (`llama-server`, Metal) for GGUF. You choose the engine during installation or in the interface.
+- **Four engines.** MLX (`mlx_vlm.server`) and Apple's `mlx-lm` and `rapid-mlx` for models in MLX format, llama.cpp (`llama-server`, Metal) for GGUF. You choose the engine during installation or in the interface, and one downloaded model can be served by any engine that reads its format.
 - **Memory check before start.** The panel estimates the weights, the KV cache and the prefix cache for the chosen conversation length and compares them with available memory. It warns you before the model loads.
 - **Long conversations, less memory.** For MLX models the KV cache can be stored in 8-bit or 4-bit (4-bit is the default). Context sizes run from 32k to 256k tokens; the panel shows which of them fit this Mac.
 - **Automatic restart.** If an engine crashes, it restarts by itself, at most three times in ten minutes. Every event is written to a local history.
@@ -41,7 +41,7 @@ The installer creates the environment, installs the packages, builds llama.cpp w
 - **opencode integration.** A button writes a `local-hub` provider into the opencode configuration with the context selected in the panel and a 32k output limit. Other providers are left untouched, and a backup is created first.
 - **Settings.** Autostart at login, start view, download folder, token, swap warning threshold. Light, dark or automatic theme.
 
-The app writes to disk only inside the project folder and to a few standard locations: the Hugging Face cache, the opencode configuration (`~/.config/opencode/`) and, if autostart is on, a launch agent in `~/Library/LaunchAgents/`. Settings that contain a token are stored in `config/settings.json` with owner-only permissions, and they are excluded from git.
+The app writes to disk in its data folder - the project folder for a clone, `~/Library/Application Support/Local LLM Hub` for the window - and to a few standard locations: the Hugging Face cache, the opencode configuration (`~/.config/opencode/`) and, if autostart is on, a launch agent in `~/Library/LaunchAgents/`. Settings that contain a token are stored in `config/settings.json` with owner-only permissions, and they are excluded from git.
 
 ## Development
 
@@ -51,6 +51,10 @@ uv pip install --python .venv/bin/python -e '.[dev]'
 .venv/bin/python -m llm_hub              # panel on http://127.0.0.1:8765
 .venv/bin/python -m pytest tests         # tests: offline, no models required
 cd frontend && npm install && npm run build   # rebuild the interface into src/llm_hub/static/app (commit the result)
+npm install && npm start                 # the macOS window in development
+npm test                                 # the window's own tests: window state, menus, strip
+npm run dist:mac                         # package it into release/ (dmg)
+CSC_IDENTITY_AUTO_DISCOVERY=false npm run dist:dir   # a quick unpacked build, ad-hoc signed
 ```
 
 Layout:
@@ -59,8 +63,9 @@ Layout:
 - `frontend/` — interface (Svelte 4 on the monos-ui kit). Build it with `cd frontend && npm install && npm run build`; the built page lands in `src/llm_hub/static/app/`.
 - `config/registry.json` — engines, models and presets.
 - `scripts/` — installation, launchd agent, launcher.
+- `electron/` — the macOS window: it starts the panel and shows the page, and adds what a Mac application is expected to have (menu bar, Dock menu, an About panel, a window that remembers where it was). Packaged with electron-builder. It takes the Python from `LLM_HUB_PYTHON`, from a bundled `Contents/Resources/python` or from the clone's `.venv`, in that order, so a bundle with its own interpreter is not built yet: today it runs beside a clone.
 
-The architecture is described in [`docs/architecture.md`](docs/architecture.md). Conventions and pitfalls for contributors and coding agents are in [`AGENTS.md`](AGENTS.md). To propose a change, see [`CONTRIBUTING.md`](CONTRIBUTING.md).
+The architecture is described in [`docs/architecture.md`](docs/architecture.md), and [`docs/adding-an-engine.md`](docs/adding-an-engine.md) shows how a new engine becomes an entry in the registry. Conventions and pitfalls for contributors and coding agents are in [`AGENTS.md`](AGENTS.md). To propose a change, see [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Known limitations
 

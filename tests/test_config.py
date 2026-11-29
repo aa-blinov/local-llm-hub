@@ -32,12 +32,14 @@ def test_registry_loads_and_missing_model_is_not_existing(tmp_path):
     assert reg.models["demo"].exists is False
 
 
-def test_unknown_engine_is_rejected(tmp_path):
-    import pytest
-
-    path = _registry(tmp_path, models={"bad": {"label": "Bad", "engine": "nope", "path": "/x"}})
-    with pytest.raises(ValueError):
-        config.load(path)
+def test_a_model_of_an_unknown_engine_is_skipped_not_fatal(tmp_path):
+    """A registry from a newer version keeps the panel usable: one unreadable line does not stop it."""
+    path = _registry(tmp_path, models={
+        "bad": {"label": "Bad", "engine": "nope", "path": "/x"},
+        "good": {"label": "Good", "engine": "mlx", "path": "/y"},
+    })
+    reg = config.load(path)
+    assert list(reg.models) == ["good"]
 
 
 def test_scan_finds_mlx_and_gguf_models(tmp_path):

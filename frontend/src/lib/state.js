@@ -2,10 +2,11 @@
 // Module-level variables became Svelte stores; DOM writes became store
 // updates. The views read these and bind their fields to them.
 import { writable, get } from 'svelte/store';
+import { recordSample } from './history.js';
 import {
   friendly, getStatus, getCatalog, getLog, getHistory, getComponents,
   getSettings, getModelDirs, getUserModels, getDownloadState, getJob, getRecommend,
-  getContextAdvice, getPreflight, startEngine, stopEngine, clearCache, syncOpencode,
+  getContextAdvice, getPreflight, startEngine, stopEngine, clearCache, syncOpencode, freeMemory, installHomebrew,
   sendChat, saveSettings, startDownload, cancelDownload, installComponent, uninstallComponent,
   addModelDir, removeModelDir, addUserModel, removeUserModel,
 } from '../api.js';
@@ -23,6 +24,9 @@ export const SIMPLE_PRESETS = {
 export const catalog = writable(null);
 export const status = writable(null);
 export const comps = writable([]);
+// The panel's own verdict: a program needs Homebrew and this Mac has none. Nothing to offer otherwise.
+export const brewMissing = writable(false);
+export const brewMsg = writable('');
 export const appSettings = writable(null);
 export const logText = writable('');
 export const historyEvents = writable([]);
@@ -68,7 +72,7 @@ export const userModels = writable([]);
 export const modelsForEngine = (c, engineKey) => {
   if (!c) return [];
   return Object.entries(c.models)
-    .filter(([, info]) => info.engine === engineKey)
+    .filter(([, info]) => (info.engines || [info.engine]).includes(engineKey))
     .map(([k, info]) => ({ value: k, label: info.label + (info.exists ? '' : ' (not downloaded)') }));
 };
 
@@ -244,16 +248,18 @@ export function applyPreset(key) {
   const c = get(catalog);
   const p = c && c.presets[key];
   if (!p) { adv.update((v) => ({ ...v, preset: key })); return; }
+  const engineKey = p.engine && c.engines[p.engine] ? p.engine : (c.engines[p.engine] ? p.engine : '');
+  if (!engineKey) return;  // the preset names an engine this build does not have: nothing to apply
   adv.update((v) => {
-    const e = c.engines[p.engine];
+    const e = c.engines[engineKey];
     const first = (list) => String(list && list.length ? list[0] : '');
     return {
       ...v,
       preset: key,
-      engine: p.engine,
-      model: modelsForEngine(c, p.engine).some((o) => o.value === p.model)
+      engine: engineKey,
+      model: modelsForEngine(c, engineKey).some((o) => o.value === p.model)
         ? p.model
-        : (modelsForEngine(c, p.engine)[0] ? modelsForEngine(c, p.engine)[0].value : ''),
+        : (modelsForEngine(c, engineKey)[0] ? modelsForEngine(c, engineKey)[0].value : ''),
       ctx: (e.ctx_choices || []).includes(p.ctx) ? String(p.ctx) : first(e.ctx_choices),
       prefill: (e.prefill_choices || []).includes(p.prefill) ? String(p.prefill) : first(e.prefill_choices),
       apc: p.apc !== false,
@@ -312,17 +318,40 @@ export async function startModelDownload(key) {
 }
 
 export async function cancelModelDownload() {
-  const key = get(simp).model;
+  // The download that is running, not the model in the list: the list can move on while a download
+  // continues, and the cancel button then looked like it belonged to another model.
+  const key = get(downloadKey) || get(simp).model;
   await cancelDownload(key);
 }
 
+// The model whose download the page is watching, so Cancel stops that one.
+export const downloadKey = writable('');
+
 function pollDownload(key) {
+  downloadKey.set(key);
+  let failures = 0;
   const timer = setInterval(async () => {
-    const d = await getDownloadState(key);
+    let d;
+    try {
+      d = await getDownloadState(key);
+    } catch (e) {
+      d = { ok: false };
+    }
+    if (!d || d.ok === false) {
+      failures += 1;
+      if (failures >= 5) {
+        clearInterval(timer);
+        downloadKey.set('');
+        dlStateMsg.set('The panel is not answering, so the download cannot be followed. Check that it is running.');
+      }
+      return;
+    }
+    failures = 0;
     const pct = d.percent == null ? '' : ` ${d.percent}%`;
     cancelVisible.set(d.state === 'running');
     if (d.state === 'cancelled') {
       clearInterval(timer);
+      downloadKey.set('');
       simpleModelMsg.set('Download cancelled. The files so far are kept; the next download continues from there.');
       dlStateMsg.set('');
     } else if (d.state === 'running') {
@@ -330,12 +359,14 @@ function pollDownload(key) {
       simpleModelMsg.set('Downloading…' + pct + '. You can do other things meanwhile.');
     } else if (d.state === 'done') {
       clearInterval(timer);
+      downloadKey.set('');
       dlStateMsg.set('Done. The model is on disk.');
       simpleModelMsg.set('The model is downloaded.');
       catalog.set(await getCatalog());
       refreshStatus();
     } else if (d.state === 'error') {
       clearInterval(timer);
+      downloadKey.set('');
       simpleModelMsg.set(d.error || 'The download was interrupted. Click “Download model” again.');
       dlStateMsg.set('');
     }
@@ -365,7 +396,9 @@ export async function startAdvanced() {
     if (!yes) return;
   }
   actMsg.set('Starting…');
-  const body = { model: a.model, ctx: +a.ctx };
+  // The engine is part of the request: one model folder can run on more than one engine.
+  const body = { model: a.model, engine: a.engine };
+  if (a.ctx !== '') body.ctx = +a.ctx;
   if (a.engine === 'mlx') {
     body.prefill = +a.prefill;
     body.apc = a.apc;
@@ -483,6 +516,9 @@ export async function refreshStatus() {
     const s = await getStatus();
     statusError.set(false);
     status.set(s);
+    // Every poll is a point on the trend: the memory of the Mac has one whether an engine runs or
+    // not, and the program's own figure is empty while it is stopped, so two runs never join.
+    recordSample(s);
     if (!get(catalog)) await ensureCatalog();
     syncRunningMode(s);
   } catch (e) {
@@ -492,14 +528,31 @@ export async function refreshStatus() {
 
 export function deriveStatusRows(s, c = get(catalog)) {
   return [
-    ['Program', s.running && c ? c.engines[s.engine].label : '—'],
+    ['Program', s.running && c && c.engines[s.engine] ? c.engines[s.engine].label : '—'],
     ['Model', s.model_label || '—'],
     ['Process ID', fmt(s.pid)],
     ['Used by the program', fmt(s.rss_gib, ' GiB')],
     ['Conversation length', s.opts ? Number(s.opts.ctx).toLocaleString('en-US') : '—'],
     ['Automatic restarts (10 min)', fmt(s.restarts_recent)],
+    ['Running for', uptime(s.uptime_s)],
+    ['Last answer', lastAnswerText(s.last_answer)],
     ['Port', c ? c.port : '—'],
   ];
+}
+
+function uptime(seconds) {
+  if (seconds == null) return '—';
+  const m = Math.floor(seconds / 60);
+  if (m < 1) return `${Math.round(seconds)} s`;
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60);
+  return `${h} h ${m % 60} min`;
+}
+
+function lastAnswerText(info) {
+  if (!info) return '—';
+  const speed = info.tok_s == null ? '' : `, ${info.tok_s} tokens per second`;
+  return `${info.completion_tokens} tokens in ${info.seconds} s at ${info.at}${speed}`;
 }
 
 export function deriveMemoryRows(s) {
@@ -540,8 +593,9 @@ export const historyNames = {
 export async function loadComponents() {
   loadFolders();
   try {
-    const { items } = await getComponents();
+    const { items, brew } = await getComponents();
     comps.set(items);
+    brewMissing.set(!!(brew && brew.missing));
   } catch (e) {
     return;
   }
@@ -583,7 +637,14 @@ export function watchJob(jobId, label) {
   jobPanel.set({ id: jobId, label: label || '', log: '', running: true });
   const tick = async () => {
     const j = await getJob(jobId);
-    if (!j || j.detail) return;
+    if (!j || j.ok === false || j.detail) {
+      // The panel was restarted and the job with it: keeping the block would poll a 404 for ever.
+      clearInterval(jobWatchTimer);
+      jobWatchTimer = null;
+      jobWatchId = null;
+      jobPanel.set(null);
+      return;
+    }
     jobPanel.update((p) => (p && p.id === jobId ? { ...p, log: j.log, running: j.state === 'running' } : p));
     if (j.state !== 'running' && jobWatchId === jobId) {
       clearInterval(jobWatchTimer);
@@ -606,14 +667,47 @@ export async function loadFolders() {
   } catch (e) {}
 }
 
-export async function addFolder(path) {
-  const clean = path.trim();
-  if (!clean) { folderMsg.set('Paste the path to the folder.'); return false; }
-  const r = await addModelDir(clean);
+// One path or several: a folder with models, a drive, or a single model folder - the search stops
+// at the first model it meets, so a single model folder adds exactly that model.
+export async function addFolder(text) {
+  const paths = String(text).split(/[\n;]/).map((p) => p.trim()).filter(Boolean);
+  if (!paths.length) { folderMsg.set('Paste the path to a folder.'); return false; }
+  const r = await addModelDir(paths);
   if (!r.ok) { folderMsg.set(r.error); return false; }
-  folderMsg.set(r.found ? `Models found: ${r.found}.` : 'Folder added, but it contains no models.');
+  const added = (r.added || []).length;
+  const found = r.found ? `Models found: ${r.found}.` : 'No models in these folders yet.';
+  folderMsg.set(added > 1 ? `Added ${added} folders. ${found}` : found);
+  if (r.note) folderMsg.set(`${added > 1 ? `Added ${added} folders. ` : ''}${found} Not added: ${r.note}`);
   await afterFolderChange();
   return true;
+}
+
+// ---- memory -----------------------------------------------------------------------------------
+export const memMsg = writable('');
+
+export async function freeMemoryAction() {
+  const yes = await confirmBox(
+    'macOS will ask for your password: handing memory back needs it. The command that runs is purge, which empties the cache the system keeps. Swap on disk is not cleared by this - only a restart clears it. Continue?');
+  if (!yes) return;
+  memMsg.set('Asking macOS…');
+  const r = await freeMemory();
+  memMsg.set(r.ok ? 'Memory freed. The figures below are already the new ones.' : friendly(r.error));
+  refreshStatus();
+}
+
+// ---- Homebrew ---------------------------------------------------------------------------------
+// Homebrew's own installer is the one step the panel cannot do quietly: it asks for a password and
+// it copies files into the system. The button opens Terminal on that installer and stops there.
+export async function installHomebrewAction() {
+  const yes = await confirmBox(
+    'Terminal will open with Homebrew\'s own installer from brew.sh. Homebrew asks for your password there and takes a few minutes. Start engines only after it finishes. Continue?');
+  if (!yes) return;
+  brewMsg.set('Opening Terminal…');
+  const r = await installHomebrew();
+  brewMsg.set(r.ok
+    ? 'Terminal is open with Homebrew\'s installer. When it finishes, this page notices by itself: the note above disappears.'
+    : friendly(r.error));
+  loadComponents();
 }
 
 export async function removeFolder(path) {
@@ -671,14 +765,34 @@ export async function loadSettings() {
     const s = await getSettings();
     appSettings.set(s);
     try { localStorage.setItem('start_view', s.start_view); } catch (e) {}
+    // This address has no theme of its own yet (a new port after a restart): take the panel's.
+    if (s.theme && !localStorage.getItem('theme')) applyTheme(s.theme, false);
+    // In the window the login item belongs to the application, not to a launchd agent.
+    if (s.in_window && window.desktop?.getLogin) {
+      const login = await window.desktop.getLogin();
+      appSettings.update((v) => ({ ...v, autostart: !!login.openAtLogin, login_available: !!login.available }));
+    }
   } catch (e) {}
 }
 
 export async function saveSettingsFrom(body) {
-  const r = await saveSettings(body);
   const prev = get(appSettings);
+  // The application is what macOS starts at login, so the window sets that and the panel does not
+  // write an agent of its own: an agent would start a second panel with its own model.
+  let inWindow = false;
+  if (prev.in_window && window.desktop?.setLogin) {
+    const login = await window.desktop.setLogin(!!body.autostart);
+    inWindow = true;
+    appSettings.update((v) => ({ ...v, autostart: !!login.openAtLogin, login_available: !!login.available }));
+  }
+  const r = await saveSettings(inWindow ? { ...body, autostart: undefined } : body);
   if (!r.ok) { settingsMsg.set(r.error); return false; }
-  settingsMsg.set('Saved.' + (body.autostart !== !!prev.autostart ? ' The autostart change takes effect after the panel restarts.' : ''));
+  const changedAutostart = body.autostart !== !!prev.autostart;
+  settingsMsg.set('Saved.' + (changedAutostart
+    ? (inWindow
+      ? (body.autostart ? ' The application opens at login from now on.' : ' The application no longer opens at login.')
+      : ' The autostart change takes effect after the panel restarts.')
+    : ''));
   await loadSettings();
   refreshStatus();
   return true;

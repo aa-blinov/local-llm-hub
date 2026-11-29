@@ -4,8 +4,21 @@ export async function api(path, body) {
   const opts = body === undefined
     ? {}
     : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
-  const r = await fetch(path, opts);
-  return r.json();
+  let r;
+  try {
+    r = await fetch(path, opts);
+  } catch (e) {
+    // The panel stopped or the network dropped: the caller gets the same shape as an error answer.
+    return { ok: false, error: 'The panel did not answer. Check that it is running and try again.' };
+  }
+  let data;
+  try {
+    data = await r.json();
+  } catch (e) {
+    return { ok: false, error: `The panel answered unexpectedly (${r.status}). Restart it and try again.` };
+  }
+  if (!r.ok && data && data.ok !== false) return { ...data, ok: false };
+  return data;
 }
 
 export const getStatus = () => api('/api/status');
@@ -15,6 +28,8 @@ export const getHistory = () => api('/api/history');
 export const getComponents = () => api('/api/components');
 export const getSettings = () => api('/api/settings');
 export const getModelDirs = () => api('/api/model-dirs');
+export const freeMemory = () => api('/api/memory/free', {});
+export const installHomebrew = () => api('/api/homebrew/install', {});
 export const getUserModels = () => api('/api/models/user');
 export const getDownloadState = (key) => api(`/api/download/${encodeURIComponent(key)}`);
 export const getJob = (id) => api(`/api/jobs/${encodeURIComponent(id)}`);
@@ -33,7 +48,7 @@ export const cancelDownload = (key) => api(`/api/download/${encodeURIComponent(k
 export const cancelJob = (id) => api(`/api/jobs/${encodeURIComponent(id)}/cancel`, {});
 export const installComponent = (id) => api('/api/components/install', { id });
 export const uninstallComponent = (id) => api('/api/components/uninstall', { id });
-export const addModelDir = (path) => api('/api/model-dirs/add', { path });
+export const addModelDir = (paths) => api('/api/model-dirs/add', { paths });
 export const removeModelDir = (path) => api('/api/model-dirs/remove', { path });
 export const addUserModel = (repo) => api('/api/models/add', { repo });
 export const removeUserModel = (key) => api('/api/models/remove', { key });

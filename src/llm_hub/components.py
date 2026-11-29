@@ -1,22 +1,28 @@
-"""Components: engines (MLX, llama.cpp) and models. Install and remove from the interface.
+"""Components: engines and models. Install and remove from the interface.
 
 Install and remove run as background jobs; each writes a log to logs/jobs/<id>.log.
 Removing a model only deletes its Hugging Face cache entry; files placed by hand are never touched.
+
+An engine installs from its record in the registry, not from a branch here: a pip package (MLX), a
+source build (llama.cpp) or a folder that is simply deleted. Adding an engine is adding a record,
+so a person gets Install, Remove, the log and the state without a line of Python.
 """
 import json
 import shutil
 import subprocess
+import sys
 import threading
 import time
 import uuid
 from pathlib import Path
 
-from .config import CACHE_DIR, LOG_DIR, ROOT, Registry
+from .config import HOME, LOG_DIR, Registry, _expand
+from .maintenance import homebrew
+from .procs import kill_group
 
-VENV_PY = ROOT / ".venv" / "bin" / "python"
-MLX_SPEC = "git+https://github.com/internet-projects/inkling2-mlx@v0.2.4"
-LLAMA_SRC = CACHE_DIR / "llama.cpp-src"
-LLAMA_BIN_DIR = ROOT / "engines" / "llama.cpp" / "bin"
+# The interpreter that runs the panel installs the engine into itself: .venv/bin/python from a
+# clone, the bundled interpreter inside an application bundle. Never a hard-coded folder.
+PYTHON = Path(sys.executable)
 JOBS_DIR = LOG_DIR / "jobs"
 
 
@@ -76,11 +82,7 @@ class Jobs:
         job["state"] = "cancelled"
         proc = job.get("proc")
         if proc is not None and proc.poll() is None:
-            import signal
-            try:
-                os.killpg(proc.pid, signal.SIGTERM)
-            except OSError:
-                proc.terminate()
+            kill_group(proc)
         return {"ok": True}
 
     def latest(self, comp_id: str) -> dict | None:
@@ -102,12 +104,16 @@ _CURRENT = threading.local()  # the job whose thread is running right now, so a 
 
 
 def _run(cmd: list[str], log, cwd: Path | None = None):
+    job = getattr(_CURRENT, "job", None)
+    if job is not None and job.get("state") == "cancelled":
+        raise RuntimeError("cancelled")  # the button was pressed while the previous step ran
     log("$ " + " ".join(cmd))
     proc = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                             start_new_session=True)  # own process group, so cancel stops the whole build
-    job = getattr(_CURRENT, "job", None)
     if job is not None:
         job["proc"] = proc
+        if job.get("state") == "cancelled":
+            kill_group(proc)  # cancelled in the moment between the check above and this line
     for line in proc.stdout:
         log(line)
     code = proc.wait()
@@ -119,6 +125,29 @@ def _run(cmd: list[str], log, cwd: Path | None = None):
         raise RuntimeError(f"command exited with code {code}: {cmd[0]}")
 
 
+_CACHE_SIZES: dict = {"at": 0.0, "sizes": {}}
+
+
+def _cache_sizes() -> dict[str, float]:
+    now = time.time()
+    if now - _CACHE_SIZES["at"] < 30 and _CACHE_SIZES["sizes"]:
+        return _CACHE_SIZES["sizes"]
+    sizes: dict[str, float] = {}
+    try:
+        from huggingface_hub import scan_cache_dir
+        from .settings import all_hf_roots
+        for root in all_hf_roots():
+            if not root.exists():
+                continue  # do not scan empty or not yet created folders
+            for r in scan_cache_dir(str(root)).repos:
+                if r.size_on_disk:
+                    sizes[r.repo_id] = round(sizes.get(r.repo_id, 0) + r.size_on_disk / 2**30, 2)
+    except Exception:
+        return _CACHE_SIZES["sizes"]  # keep the last good reading
+    _CACHE_SIZES.update(at=now, sizes=sizes)
+    return sizes
+
+
 class Components:
     def __init__(self, reg: Registry, sup, dl):
         self.reg = reg
@@ -127,25 +156,42 @@ class Components:
         self.jobs = Jobs()
 
     # ---- state ----
-    def _mlx_installed(self) -> bool:
-        return self.reg.engines["mlx"].binary.exists()
+    def _installed(self, eng) -> bool:
+        """A binary that exists is an engine that is installed; that is what the launcher runs.
 
-    def _llama_installed(self) -> bool:
-        return self.reg.engines["llamacpp"].binary.exists()
+        A pip recipe installs the program into the interpreter that runs the panel, which is not always
+        the `.venv` the registry names: a build with its own interpreter, or `LLM_HUB_PYTHON`, puts the
+        command beside that interpreter. Both places are looked at, so an install that worked is not
+        reported as a failure.
+        """
+        if not eng.binary:
+            return False
+        if eng.binary.exists():
+            return True
+        if (eng.install or {}).get("kind") == "pip":
+            beside_python = Path(sys.executable).parent / eng.binary.name
+            return beside_python.exists()
+        return False
+
+    def _engine_size(self, eng) -> float | None:
+        """Disk used by an engine that keeps its files in a folder of its own."""
+        spec = eng.uninstall or {}
+        if spec.get("kind") == "folder" and spec.get("path"):
+            return _dir_size_gib(_expand(spec["path"]))
+        return None
 
     def list(self) -> dict:
         items = []
         for key, eng in self.reg.engines.items():
-            installed = eng.binary.exists()
-            size = _dir_size_gib(LLAMA_BIN_DIR) if key == "llamacpp" else None
+            installed = self._installed(eng)
             job = self.jobs.latest(f"engine:{key}")
             items.append({
                 "id": f"engine:{key}", "kind": "engine", "label": eng.label,
-                "installed": installed, "size_gib": size,
+                "installed": installed, "size_gib": self._engine_size(eng),
                 "can_install": not installed, "can_uninstall": installed,
                 "job": self._job_view(job),
-                "note": ("MLX: mlx-vlm, torch and torchvision packages in .venv" if key == "mlx"
-                         else "llama-server build (Metal) in engines/llama.cpp/bin"),
+                "experimental": eng.experimental,
+                "note": eng.note + self._missing_requirement(eng),
             })
         for key, m in self.reg.models.items():
             installed = m.exists
@@ -161,15 +207,26 @@ class Components:
                 "download": dl_state if dl_state and dl_state["state"] == "running" else None,
                 "note": self._model_note(m),
             })
-        return {"items": items}
+        # One verdict, decided here: Homebrew is offered only when a recipe needs it AND the Mac has
+        # none. The view draws the offer from this single answer, so a Mac that has Homebrew can
+        # never be told to install it.
+        needs_brew = any((e.install or {}).get("kind") == "brew" for e in self.reg.engines.values())
+        return {"items": items, "brew": {"missing": needs_brew and homebrew() is None}}
+
+    def _missing_requirement(self, eng) -> str:
+        """What this Mac lacks for the recipe, named before a person presses Install."""
+        if not self._installed(eng) and (eng.install or {}).get("kind") == "brew" and homebrew() is None:
+            return " · needs Homebrew"
+        return ""
 
     def _model_note(self, m) -> str:
         if m.origin == "folder":
             return f"found in folder: {m.notes.replace('Found in folder ', '')}"
-        if m.repo:
-            loc = "in a model folder" if not m.in_hf_cache and m.exists else "repository " + m.repo
-            return f"{m.engine} · {loc}"
-        return f"{m.engine} · files placed by hand"
+        # The first line already ends with the engine, so the note does not repeat it: it says where
+        # the model came from, and the engine choice belongs to the start dialog.
+        if not m.repo:
+            return "files placed by hand"
+        return "in a model folder" if not m.in_hf_cache and m.exists else "repository " + m.repo
 
     def _job_view(self, job):
         if not job:
@@ -178,20 +235,13 @@ class Components:
                 "error": job["error"], "started": job["started"]}
 
     def _repo_disk_gib(self, repo: str) -> float | None:
-        try:
-            from huggingface_hub import scan_cache_dir
-            from .settings import all_hf_roots
-            total = 0
-            for root in all_hf_roots():
-                if not root.exists():
-                    continue  # do not scan empty or not yet created folders
-                for r in scan_cache_dir(str(root)).repos:
-                    if r.repo_id == repo:
-                        total += r.size_on_disk
-            return round(total / 2**30, 2) if total else None
-        except Exception:
-            return None
-        return None
+        """Disk used by a repository, from a scan that is kept for half a minute.
+
+        The list is read every six seconds; walking the whole Hugging Face cache for every model on
+        every poll costs more than the number is worth.
+        """
+        sizes = _cache_sizes()
+        return sizes.get(repo)
 
     def _model_running(self, key: str) -> bool:
         st = self.sup.status()
@@ -200,10 +250,13 @@ class Components:
     # ---- install ----
     def install(self, comp_id: str) -> dict:
         kind, key = comp_id.split(":", 1)
-        if kind == "engine" and key == "mlx":
-            return self.jobs.submit(comp_id, "install", self._install_mlx)
-        if kind == "engine" and key == "llamacpp":
-            return self.jobs.submit(comp_id, "install", self._install_llama)
+        if kind == "engine":
+            eng = self.reg.engines.get(key)
+            if not eng:
+                return {"ok": False, "error": "unknown engine"}
+            if not eng.install:
+                return {"ok": False, "error": f"{eng.label} has no install recipe in the registry"}
+            return self.jobs.submit(comp_id, "install", lambda log: self._install_engine(eng, log))
         if kind == "model":
             m = self.reg.models.get(key)
             if not m or not m.repo:
@@ -211,41 +264,71 @@ class Components:
             return self.dl.start(m)
         return {"ok": False, "error": "unknown component"}
 
-    def _install_mlx(self, log):
-        _run(["uv", "pip", "install", "--python", str(VENV_PY), MLX_SPEC, "torch", "torchvision"], log, cwd=ROOT)
-        if not self._mlx_installed():
-            raise RuntimeError("mlx_vlm.server did not appear after installation")
-
-    def _install_llama(self, log):
-        LLAMA_SRC.parent.mkdir(parents=True, exist_ok=True)
-        if not (LLAMA_SRC / ".git").exists():
-            _run(["git", "clone", "--depth", "1", "https://github.com/ggml-org/llama.cpp.git", str(LLAMA_SRC)], log)
+    def _install_engine(self, eng, log):
+        """Run the recipe in the engine's record and check the program is there afterwards."""
+        spec = eng.install or {}
+        kind = spec.get("kind")
+        if kind == "pip":
+            argv = ["uv", "pip", "install", "--python", str(PYTHON), spec["spec"], *spec.get("packages", [])]
+            _run(argv, log, cwd=HOME)
+        elif kind == "source":
+            self._build_source(spec, log)
+        elif kind == "brew":
+            # Homebrew installs a program a pip cannot: a formula of its own tap. A command that
+            # names a tap (jundot/omlx/omlx) taps it on the way, so nothing has to be run by hand.
+            if homebrew() is None:
+                raise RuntimeError(
+                    f"Homebrew is not installed, so {eng.label} cannot be installed from here. "
+                    "Press Install Homebrew at the top of the Programs list, then press Install again")
+            argv = [homebrew() or "brew", "install"] + (["--cask"] if spec.get("cask") else []) + [spec["formula"]]
+            _run(argv, log, cwd=HOME)
         else:
-            _run(["git", "-C", str(LLAMA_SRC), "pull", "--ff-only"], log)
+            raise RuntimeError(f"{eng.label}: the registry names an install kind this panel does not know "
+                               f"({kind or 'empty'})")
+        if not self._installed(eng):
+            raise RuntimeError(f"{eng.label} did not appear at {eng.binary} after installation. "
+                               "Check the log above for the step that failed")
+
+    def _source_folder(self, spec) -> Path:
+        return _expand(spec.get("workdir") or f"./cache/{spec['name']}-src")
+
+    def _build_source(self, spec, log):
+        """Clone, build and copy: the source recipe of an engine that is compiled on this Mac."""
+        src = self._source_folder(spec)
+        src.parent.mkdir(parents=True, exist_ok=True)
+        if not (src / ".git").exists():
+            _run(["git", "clone", "--depth", "1", spec["repo"], str(src)], log)
+        else:
+            _run(["git", "-C", str(src), "pull", "--ff-only"], log)
         ncpu = subprocess.run(["sysctl", "-n", "hw.ncpu"], capture_output=True, text=True).stdout.strip() or "4"
-        _run(["cmake", "-S", str(LLAMA_SRC), "-B", str(LLAMA_SRC / "build"), "-DCMAKE_BUILD_TYPE=Release",
-              "-DGGML_METAL=ON", "-DLLAMA_CURL=OFF"], log)
-        _run(["cmake", "--build", str(LLAMA_SRC / "build"), "--config", "Release", "-j", ncpu,
-              "--target", "llama-server"], log)
-        LLAMA_BIN_DIR.mkdir(parents=True, exist_ok=True)
-        for item in (LLAMA_SRC / "build" / "bin").iterdir():
-            dst = LLAMA_BIN_DIR / item.name
+        build = src / "build"
+        _run(["cmake", "-S", str(src), "-B", str(build), *spec.get("cmake", [])], log)
+        _run(["cmake", "--build", str(build), "--config", "Release", "-j", ncpu,
+              "--target", spec["target"]], log)
+        copy_from = build / spec.get("copy_from", "bin")
+        copy_to = _expand(spec["copy_to"])
+        copy_to.mkdir(parents=True, exist_ok=True)
+        for item in copy_from.iterdir():
+            dst = copy_to / item.name
             if item.is_dir():
                 shutil.copytree(item, dst, dirs_exist_ok=True)
             else:
                 shutil.copy2(item, dst)
-        log(f"copied to {LLAMA_BIN_DIR}")
+        log(f"copied to {copy_to}")
 
     # ---- remove ----
     def uninstall(self, comp_id: str) -> dict:
         kind, key = comp_id.split(":", 1)
         if kind == "engine":
-            if self.sup.status()["running"] and self.sup.status()["engine"] == key:
+            st = self.sup.status()
+            if st["running"] and st["engine"] == key:
                 return {"ok": False, "error": "the engine is running: stop it first"}
-            if key == "mlx":
-                return self.jobs.submit(comp_id, "uninstall", self._uninstall_mlx)
-            if key == "llamacpp":
-                return self.jobs.submit(comp_id, "uninstall", self._uninstall_llama)
+            eng = self.reg.engines.get(key)
+            if not eng:
+                return {"ok": False, "error": "unknown engine"}
+            if not eng.uninstall:
+                return {"ok": False, "error": f"{eng.label} has no removal recipe in the registry"}
+            return self.jobs.submit(comp_id, "uninstall", lambda log: self._uninstall_engine(eng, log))
         if kind == "model":
             m = self.reg.models.get(key)
             if not m:
@@ -257,13 +340,22 @@ class Components:
             return self.jobs.submit(comp_id, "uninstall", lambda log: self._delete_model(m.repo, log))
         return {"ok": False, "error": "unknown component"}
 
-    def _uninstall_mlx(self, log):
-        _run(["uv", "pip", "uninstall", "--python", str(VENV_PY), "mlx-vlm", "torch", "torchvision"], log, cwd=ROOT)
-
-    def _uninstall_llama(self, log):
-        if LLAMA_BIN_DIR.exists():
-            shutil.rmtree(LLAMA_BIN_DIR)
-            log(f"removed: {LLAMA_BIN_DIR}")
+    def _uninstall_engine(self, eng, log):
+        """Undo what the engine's record installed: packages, or a folder of its own."""
+        spec = eng.uninstall or {}
+        kind = spec.get("kind")
+        if kind == "pip":
+            _run(["uv", "pip", "uninstall", "--python", str(PYTHON), *spec.get("packages", [])], log, cwd=HOME)
+        elif kind == "brew":
+            _run([homebrew() or "brew", "uninstall"] + (["--cask"] if spec.get("cask") else []) + [spec["formula"]], log, cwd=HOME)
+        elif kind == "folder":
+            folder = _expand(spec["path"])
+            if folder.exists():
+                shutil.rmtree(folder)
+                log(f"removed: {folder}")
+        else:
+            raise RuntimeError(f"{eng.label}: the registry names a removal kind this panel does not know "
+                               f"({kind or 'empty'})")
 
     def _delete_model(self, repo: str, log):
         from huggingface_hub import scan_cache_dir

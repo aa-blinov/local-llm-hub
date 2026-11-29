@@ -21,18 +21,19 @@
 
   const fallbackId = `ui-textarea-${++counter}`;
   $: fieldId = id || fallbackId;
-  $: describedBy =
-    [hint ? `${fieldId}-hint` : '', error ? `${fieldId}-error` : ''].filter(Boolean).join(' ') || undefined;
+  $: describedBy = error ? `${fieldId}-error` : hint ? `${fieldId}-hint` : undefined;
 
   $: shape =
     variant === 'boxed'
-      ? `rounded-ui border bg-surface px-3 py-2 ${error ? 'border-danger focus:border-danger' : 'border-line focus:border-ink-soft'}`
-      : `border-b bg-transparent px-1 py-2 ${error ? 'border-danger focus:border-danger' : 'border-line focus:border-ink-soft'}`;
+      ? `rounded-ui border bg-surface px-3 py-2 ${error ? 'border-danger focus:border-danger focus:shadow-[0_0_0_1px_var(--ui-danger)]' : 'border-line-control focus:border-ink focus:shadow-[0_0_0_1px_var(--ui-ink)]'}`
+      : `border-b bg-transparent px-1 py-2 ${error ? 'border-danger focus:border-danger focus:shadow-[0_1px_0_0_var(--ui-danger)]' : 'border-line-control focus:border-ink focus:shadow-[0_1px_0_0_var(--ui-ink)]'}`;
 </script>
 
 <div class={className}>
   {#if label}
-    <label for={fieldId} class="mb-1.5 block text-xs uppercase tracking-widest text-ink-soft">{label}</label>
+    <label for={fieldId} class="mb-1.5 block text-xs uppercase tracking-widest text-ink-soft"
+      >{label}{#if required}<span class="text-danger-text" aria-hidden="true"> *</span>{/if}</label
+    >
   {/if}
   <textarea
     id={fieldId}
@@ -51,10 +52,10 @@
     on:focus
     on:blur
     {...$$restProps}
-  />
+  ></textarea>
   {#if error}
-    <p id="{fieldId}-error" class="mt-1.5 text-xs text-danger-text">{error}</p>
+    <p id="{fieldId}-error" class="mt-1.5 text-xs text-danger-text"><bdi>{error}</bdi></p>
   {:else if hint}
-    <p id="{fieldId}-hint" class="mt-1.5 text-xs text-ink-faint">{hint}</p>
+    <p id="{fieldId}-hint" class="mt-1.5 text-xs text-ink-faint"><bdi>{hint}</bdi></p>
   {/if}
 </div>

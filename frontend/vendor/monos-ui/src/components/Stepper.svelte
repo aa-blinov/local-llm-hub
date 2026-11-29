@@ -44,7 +44,7 @@
         <span
           class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-xs font-bold {index ===
           current
-            ? 'border-ink bg-ink text-canvas'
+            ? 'border-ink bg-ink text-canvas forced-colors:outline forced-colors:outline-2 forced-colors:-outline-offset-2 forced-colors:outline-[Highlight]'
             : index < current
               ? 'border-ink text-ink'
               : 'border-line text-ink-faint'}"
@@ -68,11 +68,11 @@
           <span class="hidden h-px flex-1 bg-line sm:block" aria-hidden="true"></span>
         {/if}
       </div>
-      <div class="min-w-0 {orientation === 'horizontal' ? 'sm:pt-1' : ''}">
+      <div class="min-w-0 {orientation === 'horizontal' ? 'sm:pe-4 sm:pt-1' : ''}">
         {#if clickable}
           <button
             type="button"
-            class="flex min-h-6 max-w-full items-center text-left text-sm font-bold transition-colors max-sm:min-h-11 duration-fast disabled:cursor-not-allowed {index ===
+            class="flex min-h-6 max-w-full items-center text-start text-sm font-bold transition-colors max-sm:min-h-11 touch:min-h-11 duration-fast disabled:cursor-not-allowed {index ===
             current
               ? 'text-ink'
               : 'text-ink-soft hover:text-ink'}"

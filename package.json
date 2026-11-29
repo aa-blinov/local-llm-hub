@@ -1,0 +1,85 @@
+{
+  "name": "local-llm-hub-app",
+  "private": true,
+  "version": "1.0.0",
+  "description": "The macOS window around the Local LLM Hub panel: Electron shell, packaged with electron-builder.",
+  "license": "MIT",
+  "author": "Alexander Blinov",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test electron/",
+    "icons": "node scripts/generate-app-icons.mjs",
+    "dist:dir": "npm run icons && electron-builder --dir --publish never",
+    "dist:mac": "npm run icons && electron-builder --mac --arm64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^44.9.0",
+    "electron-builder": "^26.15.3"
+  },
+  "build": {
+    "appId": "com.justcomex.local-llm-hub",
+    "productName": "Local LLM Hub",
+    "afterSign": "scripts/adhoc-sign.cjs",
+    "directories": {
+      "output": "release"
+    },
+    "electronDist": "node_modules/electron/dist",
+    "files": [
+      "electron/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "src/llm_hub",
+        "to": "llm_hub",
+        "filter": [
+          "**/*",
+          "!**/__pycache__",
+          "!**/*.pyc"
+        ]
+      },
+      {
+        "from": "config/registry.json",
+        "to": "config/registry.json"
+      }
+    ],
+    "mac": {
+      "icon": "build/icon.icns",
+      "category": "public.app-category.developer-tools",
+      "minimumSystemVersion": "12.0",
+      "hardenedRuntime": false,
+      "entitlements": "electron/entitlements.mac.plist",
+      "entitlementsInherit": "electron/entitlements.mac.plist",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ]
+    },
+    "dmg": {
+      "title": "Local LLM Hub",
+      "backgroundColor": "#fbf1c7",
+      "window": {
+        "width": 620,
+        "height": 420
+      },
+      "contents": [
+        {
+          "x": 165,
+          "y": 205,
+          "type": "file"
+        },
+        {
+          "x": 455,
+          "y": 205,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
+    }
+  }
+}

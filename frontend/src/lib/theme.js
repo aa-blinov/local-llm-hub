@@ -1,34 +1,45 @@
-// Theme behaviour: light, dark, or follow the system. The monos-ui kit reads
-// data-mode on the root element; themes.css does the colours. The choice is
-// saved in localStorage under "theme"; the button cycles auto, dark, light.
+// The panel's appearance: the Gruvbox palette from the kit, and one of three modes - system,
+// dark, light. The kit's themes.css does the rest, including "system": it writes a light block and
+// repeats the dark values inside prefers-color-scheme, so the page follows a change of the system
+// setting while it is open and nothing here reads a media query.
+//
+// index.html applies the saved choice before the first paint; this module follows it and writes
+// the new one. The window is told as well, because its frame, its dialogs and the traffic lights
+// are drawn by macOS, not by the page.
 import { writable } from 'svelte/store';
+import { saveSettings } from '../api.js';
 
-const systemDark = typeof matchMedia !== 'undefined' ? matchMedia('(prefers-color-scheme: dark)') : null;
+const MODES = ['system', 'dark', 'light'];
 
-export const themeChoice = writable('');
+export const themeChoice = writable('system');
 
-export function applyTheme(t) {
-  themeChoice.set(t || '');
-  const mode = (t || '') || (systemDark && systemDark.matches ? 'dark' : 'light');
-  document.documentElement.dataset.theme = 'catppuccin';  // the kit's palette; light or dark follows the choice
+function paint(mode) {
+  document.documentElement.dataset.theme = 'gruvbox';
   document.documentElement.dataset.mode = mode;
-  try { localStorage.setItem('theme', t || ''); } catch (e) {}
 }
 
-let currentChoice = '';
-themeChoice.subscribe((v) => { currentChoice = v; });
+// `persist` is false while reading the choice the panel kept: the page must not write back what it
+// has just read. The panel's own file is the durable copy - the window starts the panel on a new port
+// each time, and localStorage belongs to the address, so a choice kept only there would be lost.
+export function applyTheme(t, persist = true) {
+  const mode = MODES.includes(t) ? t : 'system';
+  themeChoice.set(mode);
+  paint(mode);
+  try { localStorage.setItem('theme', mode); } catch (e) {}
+  try { window.desktop?.setTheme?.(mode); } catch (e) {}
+  if (persist) saveSettings({ theme: mode }).catch(() => {});
+}
 
 export function cycleTheme() {
-  applyTheme(currentChoice === '' ? 'dark' : currentChoice === 'dark' ? 'light' : '');
+  let current = 'system';
+  themeChoice.subscribe((v) => { current = v; })();
+  applyTheme(current === 'system' ? 'dark' : current === 'dark' ? 'light' : 'system');
 }
 
-// The saved choice is applied before this module loads, by the pre-paint
-// script in index.html; the store here only follows it.
-try { applyTheme(localStorage.getItem('theme') || ''); } catch (e) {}
-
-// In auto mode the page follows the system when it changes.
-if (systemDark) systemDark.addEventListener('change', () => {
-  let choice = '';
-  themeChoice.subscribe((v) => { choice = v; })();
-  if (!choice) applyTheme('');
-});
+// The saved choice is painted before this module loads, by the script in index.html; this call
+// keeps the store, the window and the storage in step with it. When this address has never been
+// opened, the panel's own copy is used instead - a new port is a new address.
+try {
+  const remembered = localStorage.getItem('theme') || 'system';
+  applyTheme(remembered, false);
+} catch (e) {}

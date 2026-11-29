@@ -4,9 +4,11 @@
    * gets `open`, `toggle` and `triggerProps` (`aria-haspopup`, `aria-expanded`,
    * `disabled`). Items are data: `{ value, label, icon?, disabled?, danger?, separator? }`.
    *
-   * Keyboard: ArrowDown opens, ArrowUp/Down move, Home/End jump, Escape closes,
+   * Keyboard: ArrowDown on the trigger opens on the first item and ArrowUp on
+   * the last, ArrowUp/Down move, Home/End jump, Escape closes,
    * Tab closes and returns to the trigger. The menu closes on an outside click.
    */
+  import { pop } from '../motion.js';
   import { createEventDispatcher, tick } from 'svelte';
 
   export let items = [];
@@ -33,12 +35,21 @@
 
   $: widthClass = width === 'trigger' ? 'w-full' : width === 'auto' ? 'w-max min-w-full max-w-xs' : 'w-56';
 
-  async function toggle() {
+  async function toggle(at = 0) {
     if (disabled) return;
     open = !open;
     if (!open) return;
     await tick();
-    focusItem(0);
+    // A slot trigger wires `on:click={toggle}`, which passes the click event.
+    focusItem(typeof at === 'number' ? at : 0);
+  }
+
+  // The trigger comes from a slot, so its arrows are heard where they bubble to.
+  function onAnchorKeydown(event) {
+    if (open || menuEl?.contains(event.target)) return;
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    event.preventDefault();
+    void toggle(event.key === 'ArrowUp' ? -1 : 0);
   }
 
   function close(returnFocus = true) {
@@ -47,7 +58,7 @@
   }
 
   function enabledItems() {
-    return [...(menuEl?.querySelectorAll('[role="menuitem"]:not([disabled])') || [])];
+    return [...(menuEl?.querySelectorAll('[role^="menuitem"]:not([disabled])') || [])];
   }
 
   function focusItem(index) {
@@ -93,19 +104,20 @@
 
 <svelte:window on:pointerdown={onWindowPointerDown} />
 
-<div class="relative inline-block {className}" bind:this={anchor}>
+<!-- svelte-ignore a11y-no-static-element-interactions -->
+<div class="relative inline-block {className}" bind:this={anchor} on:keydown={onAnchorKeydown}>
   {#if $$slots.trigger}
     <slot name="trigger" {open} {toggle} {triggerProps} />
   {:else}
     <button
       type="button"
       {...triggerProps}
-      on:click={toggle}
+      on:click={() => toggle()}
       class="inline-flex min-h-9 items-center gap-2 rounded-ui px-3 text-sm text-ink-soft transition-colors duration-fast hover:text-ink"
     >
       {label}
       <svg
-        class="h-3.5 w-3.5 transition-transform duration-fast {open ? '-rotate-90' : ''}"
+        class="h-3.5 w-3.5 transition-transform duration-fast {open ? '-rotate-90' : 'rtl:-scale-x-100'}"
         viewBox="0 0 24 24"
         fill="none"
         aria-hidden="true"
@@ -124,13 +136,15 @@
   {#if open}
     <div
       bind:this={menuEl}
+      in:pop={{ side: placement === 'top' ? 'top' : 'bottom' }}
+      out:pop={{ side: placement === 'top' ? 'top' : 'bottom' }}
       role="menu"
       aria-label={label}
       data-testid={menuTestid || undefined}
       tabindex="-1"
       class="absolute z-menu overflow-y-auto rounded-ui border border-line bg-canvas p-1 shadow-overlay {align === 'end'
-        ? 'right-0'
-        : 'left-0'} {placement === 'top' ? 'bottom-full mb-1' : 'top-full mt-1'} {widthClass}"
+        ? 'end-0'
+        : 'start-0'} {placement === 'top' ? 'bottom-full mb-1' : 'top-full mt-1'} {widthClass}"
       on:keydown={onMenuKeydown}
     >
       {#each items as item, index (item.value ?? item.label ?? index)}
@@ -146,7 +160,7 @@
             aria-checked={item.checked === undefined ? undefined : item.checked ? 'true' : 'false'}
             aria-disabled={item.disabled ? 'true' : undefined}
             tabindex={item.disabled ? -1 : undefined}
-            class="flex min-h-8 w-full items-center gap-2.5 rounded-ui px-3 text-left text-sm outline-none transition-colors duration-fast max-sm:min-h-11 focus:bg-surface focus:text-ink {item.class ||
+            class="flex min-h-8 w-full items-center gap-2.5 rounded-ui px-3 text-start text-sm outline-none transition-colors duration-fast max-sm:min-h-11 touch:min-h-11 focus:bg-surface focus:text-ink forced-colors:focus:outline forced-colors:focus:outline-2 forced-colors:focus:-outline-offset-2 forced-colors:focus:outline-[Highlight] {item.class ||
               ''} {item.danger
               ? 'text-danger-text hover:bg-[color-mix(in_srgb,var(--ui-danger)_10%,transparent)] hover:text-danger-text'
               : 'text-ink-soft hover:bg-surface hover:text-ink'} {item.disabled ? 'cursor-not-allowed opacity-30' : ''}"

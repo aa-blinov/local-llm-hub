@@ -1,0 +1,69 @@
+name: app
+
+# The macOS window: the Electron shell must build and package on the runner.
+# The panel itself is checked by ci.yml; nothing here compiles or tests Python.
+
+on:
+  push:
+    paths:
+      - 'electron/**'
+      - 'scripts/generate-app-icons.mjs'
+      - 'scripts/adhoc-sign.cjs'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/app.yml'
+  pull_request:
+    paths:
+      - 'electron/**'
+      - 'scripts/generate-app-icons.mjs'
+      - 'scripts/adhoc-sign.cjs'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/app.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: Build and package the window
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install
+        run: |
+          npm ci --no-audit --no-fund
+          # npm may gate Electron's binary download as an install script.
+          test -d node_modules/electron/dist || node node_modules/electron/install.js
+
+      - name: Tests
+        run: npm test
+
+      - name: Icons and package
+        run: npm run dist:dir
+
+      - name: Check the bundle
+        run: |
+          APP="release/mac-arm64/Local LLM Hub.app"
+          test -d "$APP"
+          codesign --verify --deep --strict "$APP"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist"
+          test -f "$APP/Contents/Resources/llm_hub/__main__.py"
+          # macOS 12 is the oldest the window claims to run on.
+          test "$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$APP/Contents/Info.plist")" = "12.0"
+          # The window's own files travel inside the asar, preload and menus included.
+          grep -q 'onMenuCommand' "$APP/Contents/Resources/app.asar"
+          grep -q 'window-state.json' "$APP/Contents/Resources/app.asar"
+          # The version in the app comes from the Python package, so the two cannot drift.
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")" \
+            = "$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml)"

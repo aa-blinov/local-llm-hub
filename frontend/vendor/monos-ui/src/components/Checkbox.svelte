@@ -6,11 +6,16 @@
   /**
    * A checkbox with a real input underneath. The box is 16px, the row is 24px
    * (44px on a touch screen), and the label arrives through the default slot.
+   * With `name` it takes part in a native form, sending `value` while checked.
+   * A click clears `indeterminate`, as the browser does, so bind it to hear that.
    */
   export let checked = false;
   export let indeterminate = false;
   export let disabled = false;
   export let id = '';
+  export let name = '';
+  export let value = 'on';
+  export let required = false;
   export let ariaLabel = '';
 
   let className = '';
@@ -27,7 +32,7 @@
   for={fieldId}
   class="group inline-flex min-h-6 select-none items-center gap-2.5 {disabled
     ? 'cursor-not-allowed opacity-50'
-    : 'cursor-pointer'} max-sm:min-h-11 {className}"
+    : 'cursor-pointer'} max-sm:min-h-11 touch:min-h-11 {className}"
 >
   <span class="relative inline-flex h-4 w-4 items-center justify-center">
     <input
@@ -36,13 +41,18 @@
       type="checkbox"
       aria-label={ariaLabel || undefined}
       bind:checked
+      name={name || undefined}
+      {value}
       {disabled}
-      class="peer absolute inset-0 m-0 h-full w-full cursor-pointer appearance-none rounded-ui border border-line bg-canvas transition-colors duration-fast checked:border-ink checked:bg-ink group-hover:border-line-strong disabled:cursor-not-allowed"
+      {required}
+      {...$$restProps}
+      class="peer absolute inset-0 m-0 h-full w-full cursor-pointer appearance-none rounded-ui border border-line-control bg-canvas transition-colors duration-fast checked:border-ink checked:bg-ink indeterminate:border-ink indeterminate:bg-ink forced-colors:checked:border-[Highlight] forced-colors:checked:bg-[Highlight] forced-colors:indeterminate:border-[Highlight] forced-colors:indeterminate:bg-[Highlight] group-hover:border-ink-faint disabled:cursor-not-allowed"
+      on:change={() => (indeterminate = false)}
       on:change
     />
     {#if indeterminate}
       <svg
-        class="pointer-events-none absolute inset-0 m-auto h-3 w-3 text-canvas"
+        class="pointer-events-none absolute inset-0 m-auto h-3 w-3 text-canvas forced-colors:text-[HighlightText]"
         viewBox="0 0 24 24"
         fill="none"
         aria-hidden="true"
@@ -51,7 +61,7 @@
       </svg>
     {:else}
       <svg
-        class="pointer-events-none absolute inset-0 m-auto h-3 w-3 text-canvas opacity-0 peer-checked:opacity-100"
+        class="pointer-events-none absolute inset-0 m-auto h-3 w-3 text-canvas opacity-0 peer-checked:opacity-100 forced-colors:text-[HighlightText]"
         viewBox="0 0 24 24"
         fill="none"
         aria-hidden="true"

@@ -4,129 +4,178 @@
 @tailwind components;
 @tailwind utilities;
 
-/* The panel's own rules: layout, reserved row heights, the four steps.
-   Colours come from the kit's tokens; there are no panel-specific colours. */
+/* The panel's own rules, on the kit's two scales:
+   - type: the kit's working steps - 1.25rem title, 0.875rem body, 0.75rem note, 0.6875rem metadata;
+   - space: the kit's --ui-space-* tokens, 2, 4, 6, 8, 10, 12, 16, 24, 32 px.
+   Colours come from the kit's tokens and sizes are in rem, so both scales move with the root. */
 * { box-sizing: border-box; }
 html { scrollbar-gutter: stable; }
 html, body { height: 100%; margin: 0; background: var(--ui-bg); color: var(--ui-ink);
-  font: 400 16px/1.5 var(--ui-font); }
-body { overflow: hidden; }
+  font: 400 1rem/1.5 var(--ui-font); }
+/* The root stays at 1rem: a smaller size on `html` would shrink every rem in the kit - its type,
+   its spaces and its control heights - because rem is read from the root element. Body text is the
+   kit's body step, 0.875rem. */
+body { font-size: 0.875rem; overflow: hidden; }
 #app { display: flex; height: 100vh; }
 [hidden] { display: none !important; }
 
-/* Sidebar: fixed width, everything clipped so text changes do not move it. */
-.sidebar { width: 232px; flex: none; height: 100vh; position: sticky; top: 0;
+/* ---- The panel's type, in the kit's steps --------------------------------------------------- */
+/* 1.25rem: a card's or a step's title. 0.875rem: body. 0.75rem: a note under something.
+   0.6875rem: metadata, upper case and tracked, the kit's own voice for a label (--ui-text-whisper). */
+.panel-title, .step h3, .brand { font-size: 1.25rem; font-weight: 600; letter-spacing: -.01em; }
+.panel-sub { font-size: 0.875rem; font-weight: 600; }
+.sec-title { font-size: 0.6875rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
+  color: var(--ui-ink-faint); }
+.hint, .muted, .sub, .runinfo, .hist-row, .ld-top { font-size: 0.75rem; }
+.intro, .explain, .msg, .answer, .check { font-size: 0.875rem; }
+
+/* ---- Sidebar: fixed width, everything clipped so text changes do not move it ---------------- */
+.sidebar { width: 14rem; flex: none; height: 100vh; position: sticky; top: 0;
   background: var(--ui-bg); border-right: 1px solid var(--ui-line);
   display: flex; flex-direction: column; gap: var(--ui-space-comfortable); padding: var(--ui-space-roomy) var(--ui-space-comfortable); }
-.brand { display: flex; align-items: center; flex: none; font-size: 18px; font-weight: 600; letter-spacing: -.01em;
-  min-height: 44px; padding: 0 var(--ui-space-snug); }
-.tabs { display: flex; flex-direction: column; gap: var(--ui-space-tight); min-width: 0; }
+.brand { display: flex; align-items: center; flex: none; min-height: var(--ui-control-touch); padding: 0 var(--ui-space-snug); }
+
+/* In the window (electron/main.cjs) the system title bar is hidden. The strip above the sidebar
+   belongs to the window then: the traffic lights sit in it and dragging it moves the window.
+   Everything under the strip stays clickable, so no button loses its click to the dragging. */
+html[data-shell="electron"] .sidebar {
+  padding-top: calc(var(--shell-titlebar, 40px) + var(--ui-space-snug));
+  -webkit-app-region: drag;
+}
+html[data-shell="electron"] .sidebar .tabs,
+html[data-shell="electron"] .sidebar .tabs-pill,
+html[data-shell="electron"] .sidebar .side-foot,
+html[data-shell="electron"] .sidebar a,
+html[data-shell="electron"] .sidebar button { -webkit-app-region: no-drag; }
+.tabs { min-width: 0; }
 .tabs-pill { display: none; }
-.tabs .tab { display: flex; align-items: center; padding: 0 var(--ui-space-base); min-height: 44px; border-radius: var(--ui-radius);
-  color: var(--ui-ink-soft); text-decoration: none; font-size: 15px; font-weight: 500; white-space: nowrap; }
-.tabs .tab:hover { color: var(--ui-ink); }
-.tabs .tab.on { background: var(--ui-surface); color: var(--ui-ink); font-weight: 600; }
-.side-foot { margin-top: auto; display: flex; flex-direction: column; align-items: stretch; gap: var(--ui-space-comfortable); min-width: 0; }
+.side-foot { margin-top: auto; display: flex; flex-direction: column; align-items: stretch;
+  gap: var(--ui-space-comfortable); min-width: 0; }
 /* The bottom block shares one left edge: the mode, the status and the theme all start at the same column. */
-.runinfo { min-width: 0; padding: 0 var(--ui-space-snug); font-size: 14px; line-height: 1.4; color: var(--ui-ink-soft);
+.runinfo { min-width: 0; padding: 0 var(--ui-space-snug); line-height: 1.4; color: var(--ui-ink-soft);
   overflow-wrap: anywhere; }
 .runinfo:empty { display: none; }
-.state { display: inline-flex; align-items: center; gap: var(--ui-space-snug); font-size: 15px; color: var(--ui-ink-soft);
+.state { display: inline-flex; align-items: center; gap: var(--ui-space-snug); font-size: 0.875rem; color: var(--ui-ink-soft);
   white-space: nowrap; overflow: hidden; padding: 0 var(--ui-space-snug); }
-.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ui-ink-soft); display: inline-block; flex: none; }
+.dot { width: 0.625rem; height: 0.625rem; border-radius: 50%; background: var(--ui-ink-soft); display: inline-block; flex: none; }
 .dot.ok-bg { background: var(--ui-success-text) !important; }
 .dot.wait-bg { background: var(--ui-warning-text) !important; }
 .dot.off-bg { background: var(--ui-danger-text) !important; }
 
+/* ---- Page ------------------------------------------------------------------------------------ */
+/* Vertical rhythm. Two steps inside a card and one above a sub-heading, and nothing else:
+   - 16 px (`--ui-space-comfortable`) between two blocks: a title and what follows it, a field and the
+     next field, a block and its action row, a chart, an answer;
+   - 24 px (`--ui-space-roomy`) above a sub-heading, which opens a new group inside the same card;
+   - 4 px (`--ui-space-tight`) for the hint that explains the line just above it;
+   A page is a stack of sections with 24 px between them, each section a grid of cards 16 px apart.
+   A block no longer asks for 12 here and 16 there: the gap belongs to the pair, not to the element. */
 main { flex: 1; min-width: 0; height: 100vh; padding: var(--ui-space-comfortable); overflow: auto; }
-.view-simple { max-width: 800px; margin: 0 auto; }
-.view-panel { max-width: 1100px; display: block; }
-.view-components { display: flex; flex-direction: column; gap: var(--ui-space-comfortable); padding-bottom: var(--ui-space-section); }
-
-h2.panel-title { font-size: 20px; font-weight: 600; letter-spacing: -.01em; margin: 0 0 var(--ui-space-comfortable); }
-h2.panel-sub { margin-top: var(--ui-space-roomy); font-size: 18px; }
-
-/* Advanced view: quiet groups of cards on a single column */
-.sec { margin: 0 0 var(--ui-space-section); }
-.sec-title { margin: 0 0 var(--ui-space-base); font-size: 14px; font-weight: 600; letter-spacing: .04em;
-  text-transform: uppercase; color: var(--ui-ink-soft); }
-.launch-grid { display: grid; gap: var(--ui-space-comfortable); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
-.check { display: flex; align-items: center; font-size: 16px; color: var(--ui-ink); margin: var(--ui-space-base) 0 0; }
-
-/* Diagnostics: answer check, program log and history, collapsed by default */
-.diag { padding: 0; }
-.diag > summary { list-style: none; cursor: pointer; padding: var(--ui-space-comfortable) var(--ui-space-roomy); }
-.diag > summary::-webkit-details-marker { display: none; }
-.diag > summary h2 { margin: 0; }
-.diag[open] > summary { border-bottom: 1px solid var(--ui-line); }
-.diag-grid { display: grid; gap: var(--ui-space-comfortable); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: var(--ui-space-comfortable) var(--ui-space-roomy); }
+.panel-title { margin: 0 0 var(--ui-space-comfortable); }
+/* A card header with its own action: the title on the left, the action in the same right corner as
+   every other action in the panel, and the two on one line. */
+.card-head { display: flex; align-items: center; justify-content: space-between;
+  gap: var(--ui-space-base); margin-bottom: var(--ui-space-comfortable); }
+.card-head .panel-title, .card-head .panel-sub { margin: 0; }
+.panel-sub { margin-top: var(--ui-space-roomy); margin-bottom: var(--ui-space-comfortable); }
+/* A section is a group of cards under one caption: the space around it comes from the stack that holds
+   the sections (24 px), not from a margin here, so a section never adds a second gap of its own. */
+.sec { margin: 0; }
+.sec-title { margin: 0 0 var(--ui-space-comfortable); }
+/* The one gap between two blocks of a card: a field after a field, a notice after a field. */
+.block { margin-top: var(--ui-space-comfortable); }
+.check { display: flex; align-items: center; color: var(--ui-ink); margin: var(--ui-space-comfortable) 0 0; }
+/* The program log fills its card and its card fills the column: the log is the block a person
+   scrolls in Diagnostics, so it runs to the bottom of the section instead of stopping after one
+   line. The card takes the height of the row, and the pre takes what is left of the card. */
+.diag-grid { align-items: stretch; }
 .logpanel { display: flex; flex-direction: column; }
-.logpanel pre { flex: 1; min-height: 0; }
+.logpanel pre { flex: 1; min-height: 10rem; }
 
-
-.row-actions { display: flex; gap: var(--ui-space-snug); align-items: center; flex-wrap: wrap; margin-top: var(--ui-space-base); }
+/* Actions sit at the right edge of their block: the row grows to the left, so the eye finds the
+   next step in the same corner on every card. */
+.row-actions { display: flex; gap: var(--ui-space-snug); align-items: center; flex-wrap: wrap; margin-top: var(--ui-space-comfortable); justify-content: flex-end; }
 .actions { display: flex; gap: var(--ui-space-base); flex-wrap: wrap; justify-content: flex-end; margin-top: var(--ui-space-comfortable); }
+/* Two actions of the same rank that belong to two different things: one at each edge, so the pair
+   reads as two offers rather than as a flow that happens to end on the right. */
+.split-actions { display: flex; gap: var(--ui-space-base); flex-wrap: wrap; align-items: center;
+  justify-content: space-between; margin-top: var(--ui-space-comfortable); }
+/* A label is never squeezed. A flex item shrinks by default, so a column a few pixels too narrow used to
+   cut the word inside the button; an action keeps its own width and the row wraps instead. */
+/* Buttons only: a field in the same row is meant to take the room that is left. */
+.actions > button, .actions > a, .row-actions > button, .row-actions > a,
+.split-actions > button, .split-actions > a, .card-head > button, .card-head > a { flex: 0 0 auto; }
 
-/* Simple view: four steps in one column */
-.steps { max-width: 800px; margin: 0 auto; display: grid; gap: var(--ui-space-roomy); padding: var(--ui-space-snug) 0 var(--ui-space-section); }
-.intro { color: var(--ui-ink-soft); margin: 0; font-size: 16px; max-width: 60ch; }
-.step { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: var(--ui-space-comfortable); align-items: start; }
-.num { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--ui-line); display: flex; align-items: center; justify-content: center;
-  font-weight: 600; font-size: 18px; background: var(--ui-bg); }
+/* A field with an action beside it: the line an inline field leaves under itself would push that
+   action a few pixels below the field's edge, and the row would look misaligned. */
+/* An action inside a table row: the row is the spacing, not the margin. */
+.row-actions.flush { margin-top: 0; }
+/* A textarea beside a button: the button sits on the field's bottom edge, not halfway up it. */
+.row-actions.end { align-items: flex-end; }
+/* A hint that carries a row: it takes the room left beside the action, so the action keeps its width. */
+.hint.fill { flex: 1 1 auto; min-width: 0; }
+/* A field with an action beside it: the line an inline field leaves under itself would push that
+   action a few pixels below the field's edge, and the row would look misaligned. */
+.row-actions textarea { display: block; }
+
+/* ---- Simple view: four steps in one column ---------------------------------------------------- */
+.intro { color: var(--ui-ink-soft); margin: 0; max-width: 60ch; }
+.step { display: grid; grid-template-columns: var(--ui-control-touch) minmax(0, 1fr);
+  gap: var(--ui-space-comfortable); align-items: start; }
+.num { width: var(--ui-control-touch); height: var(--ui-control-touch); border-radius: 50%; border: 1px solid var(--ui-line);
+  display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 0.875rem; background: var(--ui-bg); }
 .step.done .num { background: var(--ui-success-text); color: var(--ui-bg); border-color: var(--ui-success-text); }
-.step h3 { margin: 8px 0 var(--ui-space-tight); font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
-.explain { margin: 0 0 var(--ui-space-base); color: var(--ui-ink-soft); font-size: 15px; }
+.step-head { display: flex; align-items: center; gap: var(--ui-space-comfortable); flex-wrap: wrap; }
+.step h3 { margin: 0 0 var(--ui-space-tight); }
+.explain { margin: 0 0 var(--ui-space-comfortable); color: var(--ui-ink-soft); }
 .step.success .card { border-color: color-mix(in srgb, var(--ui-success-text) 40%, transparent); }
-.msg { margin-top: var(--ui-space-base); font-size: 15px; min-height: 2.8em; }
+.msg { margin-top: var(--ui-space-comfortable); min-height: 1.9em; }
 
 /* Loader: label and percent above a thin kit Progress bar. */
-.loader { min-height: 60px; margin-bottom: var(--ui-space-snug); border: 1px solid var(--ui-line);
+.loader { min-height: 4rem; margin-bottom: var(--ui-space-comfortable); border: 1px solid var(--ui-line);
   background: var(--ui-bg); border-radius: var(--ui-radius); padding: var(--ui-space-base) var(--ui-space-comfortable); }
-.ld-top { display: flex; justify-content: space-between; gap: var(--ui-space-comfortable); font-size: 14px; color: var(--ui-ink); margin-bottom: var(--ui-space-snug); }
+.ld-top { display: flex; justify-content: space-between; gap: var(--ui-space-comfortable); color: var(--ui-ink); margin-bottom: var(--ui-space-tight); }
 .ld-pct { color: var(--ui-ink-soft); font-variant-numeric: tabular-nums; }
 
-.hint { font-size: 14px; font-weight: 400; line-height: 1.5; color: var(--ui-ink-soft); margin: var(--ui-space-tight) 0 0; }
+.hint { font-weight: 400; line-height: 1.5; color: var(--ui-ink-soft); margin: var(--ui-space-tight) 0 0; }
 .hint.bad { color: var(--ui-danger-text); }
 .hint.warn { color: var(--ui-warning-text); }
-.muted { color: var(--ui-ink-soft); font-size: 14px; }
+.muted { color: var(--ui-ink-soft); }
 .good { color: var(--ui-success-text); }
-.lbl { display: block; font-size: 15px; font-weight: 600; color: var(--ui-ink); margin: var(--ui-space-base) 0 var(--ui-space-tight); }
-.lbl.first { margin-top: 0; }
 
-/* Status and memory rows keep their height while values change. */
-.rows .row { min-height: 2.4em; display: flex; justify-content: space-between; align-items: baseline; gap: var(--ui-space-comfortable); padding: var(--ui-space-snug) 0; border-bottom: 1px solid var(--ui-line); font-size: 15px; }
-.rows .row:last-child { border-bottom: 0; }
-.rows .row span:first-child { color: var(--ui-ink-soft); }
-.rows .row span:last-child { font-variant-numeric: tabular-nums; text-align: right; }
-
-.hist-row { padding: var(--ui-space-snug) 0; border-bottom: 1px solid var(--ui-line); font-size: 14px; }
+.hist-row { padding: var(--ui-space-snug) 0; border-bottom: 1px solid var(--ui-line); }
 .hist-row .t { color: var(--ui-ink-soft); font-variant-numeric: tabular-nums; }
 
-pre { margin: 0; overflow: auto; white-space: pre-wrap; font: 14px/1.6 ui-monospace, Menlo, monospace; background: var(--ui-bg); border: 1px solid var(--ui-line); border-radius: var(--ui-radius); padding: var(--ui-space-comfortable); }
-pre.code { white-space: pre; background: var(--ui-bg); border: 1px solid var(--ui-line); border-radius: var(--ui-radius); padding: var(--ui-space-base) var(--ui-space-comfortable); font-size: 14px; }
+pre { margin: 0; overflow: auto; white-space: pre-wrap; font: 400 0.875rem/1.6 ui-monospace, Menlo, monospace; background: var(--ui-bg);
+  border: 1px solid var(--ui-line); border-radius: var(--ui-radius); padding: var(--ui-space-comfortable); }
+pre.code { white-space: pre; padding: var(--ui-space-base) var(--ui-space-comfortable); }
 
-.answer { min-height: 96px; margin-top: var(--ui-space-base); font-size: 16px; line-height: 1.6; }
+.answer { min-height: 6rem; margin-top: var(--ui-space-comfortable); line-height: 1.6; }
 .answer p { margin: 0 0 var(--ui-space-base); }
-.answer h4 { margin: var(--ui-space-comfortable) 0 var(--ui-space-snug); font-size: 17px; font-weight: 600; }
+.answer h4 { margin: var(--ui-space-comfortable) 0 var(--ui-space-snug); font-weight: 600; }
 .answer li { margin-left: var(--ui-space-roomy); }
 
-/* Models and programs: one row per component. */
-.comp { min-height: 64px; display: grid; grid-template-columns: minmax(0, 1fr) 110px 150px 200px; gap: var(--ui-space-comfortable); align-items: center; padding: var(--ui-space-base) 0; border-bottom: 1px solid var(--ui-line); }
-.comp:last-child { border-bottom: 0; }
-.comp .name { font-weight: 500; }
-.comp .sub { font-size: 14px; color: var(--ui-ink-soft); }
-.comp .size { font-variant-numeric: tabular-nums; text-align: right; color: var(--ui-ink-soft); font-size: 14px; }
-.comp .btns { display: flex; gap: var(--ui-space-snug); justify-content: flex-end; }
-.comp-slim { grid-template-columns: minmax(0, 1fr) auto; }
+/* The kit's description list gives its terms 35 percent of the row. The panel's terms are longer
+   sentences ("Automatic restarts (10 min)" measures 208 px), so the term column is wide enough for
+   them and they stay on one line. */
+@media (min-width: 640px) {
+  .status-list > div { grid-template-columns: minmax(13.75rem, 0.55fr) 1fr; }
+}
+
+/* The trends in the Status card: a chart under the figures it explains. */
+.chart { margin-top: var(--ui-space-comfortable); }
+/* A chart that is still collecting measurements keeps its box, so the figures under it do not jump
+   when the line appears; the sentence that stands in for it is centred in that box instead of
+   sitting at the top of an empty rectangle. */
+.chart:has(> .hint) { display: grid; align-content: center; }
+
+/* Programs and models are the kit's Table; the second line of a name cell is its note. */
+.sub { line-height: 1.5; color: var(--ui-ink-soft); }
 
 @media (max-width: 1100px) {
   body { overflow: auto; }
   main { height: auto; }
-  .launch-grid { grid-template-columns: minmax(0, 1fr); }
-  .diag-grid { grid-template-columns: minmax(0, 1fr); }
   .step { grid-template-columns: 1fr; }
-  .comp { grid-template-columns: 1fr; }
-  .comp .btns { justify-content: flex-start; }
 }
 
 .side-theme { width: 100%; text-align: left; }
@@ -136,20 +185,17 @@ pre.code { white-space: pre; background: var(--ui-bg); border: 1px solid var(--u
   #app { flex-direction: column; height: auto; }
   .sidebar { width: auto; height: auto; position: static; flex-direction: row; flex-wrap: wrap; align-items: center;
     border-right: 0; border-bottom: 1px solid var(--ui-line); padding: var(--ui-space-snug) var(--ui-space-base); gap: var(--ui-space-snug); }
-  .brand { min-height: 44px; padding: 0 var(--ui-space-tight); }
+  .brand { padding: 0 var(--ui-space-tight); }
   .tabs { display: none; }
   .tabs-pill { display: block; }
-  .tabs { flex-direction: row; gap: 0; }
   .side-foot { margin-top: 0; flex-direction: row; flex-wrap: nowrap; align-items: center; width: 100%; }
   .side-foot .side-theme { width: auto; flex: none; }
   main { height: auto; }
 }
 @media (max-width: 640px) {
-  .brand { white-space: nowrap; font-size: 14px; }
-  .tabs .tab { padding: 0 var(--ui-space-snug); min-height: 44px; font-size: 14px; }
+  .brand { white-space: nowrap; font-size: 0.875rem; }
   .side-foot { gap: var(--ui-space-snug); }
   .runinfo { flex: 1 1 auto; order: 1; }
   .side-theme { order: 2; }
-  .state { order: 3; font-size: 14px; flex: 1 1 100%; width: 100%; min-width: 0; padding: 0; white-space: normal; }
-  main { padding: var(--ui-space-comfortable); }
+  .state { order: 3; flex: 1 1 100%; width: 100%; min-width: 0; padding: 0; white-space: normal; }
 }
