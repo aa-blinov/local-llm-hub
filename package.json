@@ -8,7 +8,7 @@
   "main": "electron/main.cjs",
   "scripts": {
     "start": "electron .",
-    "test": "node --test electron/",
+    "test": "node --test electron/*.test.cjs",
     "icons": "node scripts/generate-app-icons.mjs",
     "dist:dir": "npm run icons && electron-builder --dir --publish never",
     "dist:mac": "npm run icons && electron-builder --mac --arm64 --publish never"

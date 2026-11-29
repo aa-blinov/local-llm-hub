@@ -2,6 +2,15 @@
 
 All notable changes. Newest versions first, in the Keep a Changelog format.
 
+## [Unreleased]
+
+### Fixed
+
+- The window is packaged by the workflow again. The job asked for `macos-14`, an image that is gone, and a job asking
+for a retired label is cancelled before it reaches a machine: no step ran, in three attempts. `macos-latest` is the arm64
+image the bundle is built for. The tests the job runs before packaging were named as a directory, which the Node 22 the
+workflow pins reads as a module, so the step died before the first test; they are named as the five files they are.
+
 ## [1.0.0] - 2026-11-29
 
 ### Added
