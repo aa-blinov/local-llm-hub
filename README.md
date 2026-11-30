@@ -6,7 +6,19 @@
 
 A web panel for running language models on a Mac with Apple Silicon. Pick a model and an engine, start the assistant with one button, check its answers, and keep an eye on memory. Everything runs locally, with no cloud.
 
-![Simple view: four steps from installation to the first question](docs/screenshots/simple.png)
+## The three screens
+
+**Simple** - four steps from an empty Mac to an answer. A finished step folds into one line, so Start sits on the first screen instead of below it.
+
+![Simple view: the program is installed and the model is on disk, the assistant is ready to start, the question field waits below](docs/screenshots/simple.png)
+
+**Settings** - what starts and what the Mac can hold, the port the program listens on, the token for gated models, and the program's own log.
+
+![Settings view: launch, the status of a program that is not running, memory of the Mac, general settings and the log](docs/screenshots/settings.png)
+
+**Programs and models** - engines and models with one action each, a repository to add by name, and folders to search for models already on the disk.
+
+![Programs and models view: four engines, four models, a repository field and the folders to search](docs/screenshots/components.png)
 
 ## Installation
 

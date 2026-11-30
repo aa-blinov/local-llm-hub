@@ -2,6 +2,19 @@
 
 All notable changes. Newest versions first, in the Keep a Changelog format.
 
+## [1.0.4] - 2026-11-30
+
+### Changed
+
+- A folded step names its model the way the list does: "Groot 19B-A3B, OptiQ 4-bit on disk, 13 GiB" instead of
+"groot-19b-a3b-optiq4 on disk". The key was the one line a newcomer reads first, and it named nothing they had seen.
+
+### Fixed
+
+- "Warn when swap usage exceeds, GB" now decides when the disk-as-memory sentence appears. The estimate used a number
+of its own (8 GB) and spoke even when the field was set to 12, so the setting changed nothing a person could see.
+`estimate()` takes the threshold, the panel passes the saved one, and `tests/test_swap_warning.py` pins both sides.
+
 ## [1.0.3] - 2026-11-30
 
 Four people used the panel in this release and said where it got in their way: someone who has never run a model,

@@ -100,8 +100,12 @@
   $: engineDoneText = engineOk
     ? `Installed${info && info.engine ? ' — ' + ($catalog.engines[info.engine] ? $catalog.engines[info.engine].label : info.engine) : ''}`
     : '';
+  // The folded line names the model the way the list names it, not by its key: "Groot 19B-A3B,
+  // OptiQ 4-bit on disk", not "groot-19b-a3b-optiq4 on disk". The engine is already named in step 1,
+  // so its bracket is dropped here.
+  $: modelTitle = (info && info.label ? info.label : model).replace(/\s*\([^()]*\)\s*$/, '');
   $: modelDoneText = modelOk
-    ? `${model} on disk${sm.size ? ', ' + sm.size : ''}`
+    ? `${modelTitle} on disk${sm.size ? ', ' + sm.size : ''}`
     : '';
 
   async function send() {

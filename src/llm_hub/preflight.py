@@ -152,8 +152,13 @@ def recommend_context(model: Model, choices: list[int], total_gib: float, share:
             "total_gib": round(total_gib, 1), "options": options, "message": message}
 
 
-def estimate(model: Model, ctx: int, reclaim_gib: float = 0.0, kv_bits: int | None = None) -> dict:
-    """reclaim_gib: memory freed if the current run of this same model is stopped."""
+def estimate(model: Model, ctx: int, reclaim_gib: float = 0.0, kv_bits: int | None = None,
+             swap_warn_gib: float = 8.0) -> dict:
+    """reclaim_gib: memory freed if the current run of this same model is stopped.
+
+    swap_warn_gib: the disk-as-memory sentence appears only above the threshold the Settings view
+    offers, so the field a person sets is the field that speaks.
+    """
     weights = _weights_bytes(model)
     kv_tok = _kv_bytes_per_token(model)
     vm = _vm()
@@ -195,6 +200,6 @@ def estimate(model: Model, ctx: int, reclaim_gib: float = 0.0, kv_bits: int | No
     else:
         result["verdict"] = "ok"
         result["message"] = f"About {total:.1f} GiB needed, {available:.1f} GiB free."
-    if vm["swap_used_gib"] > 8:
+    if swap_warn_gib and vm["swap_used_gib"] > swap_warn_gib:
         result["message"] += f" The disk is already being used as memory ({vm['swap_used_gib']:.1f} GiB)."
     return result

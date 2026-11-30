@@ -352,11 +352,17 @@ def create_app() -> FastAPI:
     @app.get("/api/preflight")
     def preflight(model: str, ctx: int, kv_bits: int | None = None):
         m = model_or_404(model)
+        # The threshold the Settings view offers is the one that decides whether the disk-as-memory
+        # sentence appears: a field that changes nothing is worse than no field.
+        try:
+            swap_warn = float(st.load().get("swap_warn_gb") or 8)
+        except (TypeError, ValueError):
+            swap_warn = 8.0
         reclaim = 0.0
         if sup.current is not None and sup.current.key == m.key and sup.status()["running"]:
-            base = estimate(m, ctx, kv_bits=kv_bits)
+            base = estimate(m, ctx, kv_bits=kv_bits, swap_warn_gib=swap_warn)
             reclaim = base["weights_gib"] or 0.0
-        return estimate(m, ctx, reclaim_gib=reclaim, kv_bits=kv_bits)
+        return estimate(m, ctx, reclaim_gib=reclaim, kv_bits=kv_bits, swap_warn_gib=swap_warn)
 
     @app.post("/api/download")
     def download(body: ModelBody):
