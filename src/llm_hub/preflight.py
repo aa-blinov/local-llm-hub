@@ -180,17 +180,21 @@ def estimate(model: Model, ctx: int, reclaim_gib: float = 0.0, kv_bits: int | No
     kv = kv_tok * ctx / GIB * kv_scale(kv_bits)
     total = weights / GIB + kv + overhead_for(model, ctx)
     result.update({"kv_gib": round(kv, 2), "total_gib": round(total, 2)})
+    # The words are the interface's own: a person reads "conversation length" on the field and
+    # "disk used as memory" under the memory meter, so the sentence uses those and not the names of
+    # the mechanisms behind them.
     if total > available:
         result["verdict"] = "risk"
         result["message"] = (f"About {total:.1f} GiB needed, about {available:.1f} GiB free. "
-                             "Starting will use swap or fail. Reduce the context length or close other apps.")
+                             "It will not all fit in memory, so the program may be very slow or fail to start. "
+                             "Shorten the conversation or close other apps.")
     elif total > available * 0.85:
         result["verdict"] = "tight"
         result["message"] = (f"About {total:.1f} GiB needed out of {available:.1f} GiB free. "
-                             "Little headroom: close heavy apps.")
+                             "That is little room to spare: close other apps.")
     else:
         result["verdict"] = "ok"
         result["message"] = f"About {total:.1f} GiB needed, {available:.1f} GiB free."
     if vm["swap_used_gib"] > 8:
-        result["message"] += f" Swap is already in use ({vm['swap_used_gib']:.1f} GB)."
+        result["message"] += f" The disk is already being used as memory ({vm['swap_used_gib']:.1f} GiB)."
     return result

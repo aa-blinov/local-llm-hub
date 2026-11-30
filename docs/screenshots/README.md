@@ -4,8 +4,8 @@ This folder holds the interface screenshots that the README links to. Screenshot
 
 Expected files:
 
-- `simple.png` — the "Simple" section in a working state: all four steps checked, the assistant answering.
-- `settings.png` — the "Settings" section: status, memory, answer check and log.
-- `components.png` — the "Programs and models" section with general settings and model folders.
+- `simple.png` — the "Simple" section in a working state: the program installed and the model on disk, both folded into one line each, the assistant ready to start, and the question field below.
+- `settings.png` — the "Settings" section: launch, status of a program that is not running, memory, general settings with the port, answer check and log.
+- `components.png` — the "Programs and models" section with installed programs, models and the two ways to add one.
 
 Check a screenshot before adding it: it must not show Hugging Face tokens, paths to personal folders, or account data.

@@ -9,9 +9,11 @@
     addHfModel, removeHfModel, addFolder, removeFolder,
   } from '../lib/state.js';
   import { friendly } from '../api.js';
+  import { linkHint } from '../lib/linkHint.js';
 
   let hfRepo = '';
-  const folderHint = ['/Volumes/Models', '~/.lmstudio/models', '~/Documents/my-model'].join('\n');
+  const folderHint = 'One folder per line';
+  const folderExample = 'For example: /Volumes/Models, ~/.lmstudio/models or ~/Documents/my-model';
   let folderPath = '';
 
   // The job log keeps its place when read to the end, like the program log.
@@ -40,13 +42,13 @@
     { key: 'label', label: first },
     { key: 'size', label: 'Size', align: 'right' },
     { key: 'status', label: 'Status' },
-    { key: 'action', label: '', align: 'right' },
+    { key: 'action', label: 'Actions', align: 'right' },
   ];
   const engineColumns = componentColumns('Program');
   const modelColumns = componentColumns('Model');
   const folderColumns = [
     { key: 'path', label: 'Folder' },
-    { key: 'action', label: '', align: 'right' },
+    { key: 'action', label: 'Actions', align: 'right' },
   ];
   const foundColumns = [
     { key: 'label', label: 'Model' },
@@ -56,7 +58,7 @@
   const userColumns = [
     { key: 'label', label: 'Model' },
     { key: 'repo', label: 'Repository' },
-    { key: 'action', label: '', align: 'right' },
+    { key: 'action', label: 'Actions', align: 'right' },
   ];
 
   // The tables want a key per row and nothing else: the lists come from the API as they are.
@@ -73,10 +75,11 @@
 </script>
 
 <Stack gap="xl" class="pb-8">
+  <h1 class="sr-only">Programs and models: what is installed and where the models live</h1>
 <Card padding="lg" class="shadow-none">
   <h2 class="panel-title">Programs for models</h2>
   {#if $brewMissing}
-    <p class="hint">Some programs arrive from Homebrew, and this Mac has none. The button opens Terminal
+    <p class="hint" use:linkHint>Some programs arrive from Homebrew, and this Mac has none. The button opens Terminal
       with Homebrew's own installer from brew.sh: Homebrew asks for your password there and takes a few
       minutes. When it finishes, press Install on the program you want.</p>
     <div class="row-actions">
@@ -140,10 +143,10 @@
   </Table>
 
   <h2 class="panel-sub">Add a model from Hugging Face</h2>
-  <p class="hint">Paste a repository name, for example mlx-community/Qwen3.6-27B-4bit. The app checks it first. Nothing is downloaded until you press Install.</p>
-  <div class="row-actions">
-    <TextField bind:value={hfRepo} placeholder="owner/model-name" variant="boxed" class="flex-1 min-w-0" />
-    <Button variant="primary" on:click={() => { addHfModel(hfRepo).then((ok) => { if (ok) hfRepo = ''; }); }}>Add</Button>
+  <p class="hint" use:linkHint>Paste a repository name, for example mlx-community/Qwen3.6-27B-4bit. The app checks it first. Nothing is downloaded until you press Install.</p>
+  <div class="row-actions end">
+    <TextField label="Repository on Hugging Face" bind:value={hfRepo} placeholder="owner/model-name" variant="boxed" class="flex-1 min-w-0" />
+    <Button variant="primary" on:click={() => { addHfModel(hfRepo).then((ok) => { if (ok) hfRepo = ''; }); }}>Add repository</Button>
   </div>
   <p class="hint" style="min-height:2.6em">{$hfMsg}</p>
 
@@ -163,19 +166,20 @@
       </svelte:fragment>
     </Table>
   {:else}
-    <p class="hint">No models added yet.</p>
+    <p class="hint" use:linkHint>Nothing added by hand yet. A repository pasted above appears here, and its files are only downloaded when you press Install.</p>
   {/if}
 </Card>
 
 <Card padding="lg" class="shadow-none">
   <h2 class="panel-title">Where models live</h2>
-  <p class="hint">Models already on this Mac are not downloaded again. Add a folder of models, a whole drive, or one
+  <p class="hint" use:linkHint>Models already on this Mac are not downloaded again. Add a folder of models, a whole drive, or one
     model folder itself - the search stops at the first model it meets, so one folder adds exactly one model. One path per
     line.</p>
   <div class="row-actions end">
-    <TextArea bind:value={folderPath} rows={3} class="flex-1 min-w-0" placeholder={folderHint} />
-    <Button variant="primary" on:click={onFolderAdd}>Add</Button>
+    <TextArea label="Folders to search" bind:value={folderPath} rows={3} class="flex-1 min-w-0" placeholder={folderHint} />
+    <Button variant="primary" on:click={onFolderAdd}>Add folder</Button>
   </div>
+  <p class="hint" use:linkHint>{folderExample}</p>
   <p class="hint" style="min-height:2.6em">{$folderMsg}</p>
 
   <div class="block">
@@ -192,7 +196,7 @@
         </svelte:fragment>
       </Table>
     {:else}
-      <p class="hint">No folders yet.</p>
+      <p class="hint" use:linkHint>No folders yet.</p>
     {/if}
   </div>
 
@@ -210,7 +214,7 @@
       </svelte:fragment>
     </Table>
   {:else}
-    <p class="hint">Nothing found. Make sure the folder contains a model (a folder with config.json and .safetensors files, or .gguf files).</p>
+    <p class="hint" use:linkHint>Nothing found. Make sure the folder contains a model (a folder with config.json and .safetensors files, or .gguf files).</p>
   {/if}
 </Card>
 

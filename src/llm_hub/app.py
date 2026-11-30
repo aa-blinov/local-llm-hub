@@ -21,7 +21,7 @@ from .recommend import memory_gib, recommend
 from .downloads import DownloadManager
 from .opencode import sync_config, status_config
 from .preflight import BUDGET_SHARE, context_need_gib, estimate, recommend_context
-from .supervisor import Supervisor, history_tail, memory
+from .supervisor import Supervisor, history_tail, memory, port_busy
 
 STATIC = Path(__file__).parent / "static"           # fonts and the monos-ui kit css
 APP_DIR = STATIC / "app"                            # the built panel
@@ -111,6 +111,7 @@ class SettingsBody(BaseModel):
     download_dir: str | None = None
     hf_token: str | None = None
     swap_warn_gb: float | None = None
+    engine_port: int | None = None
     theme: str | None = None
 
 
@@ -224,6 +225,11 @@ def foreign_request(host: str | None, origin: str | None) -> str | None:
 
 def create_app() -> FastAPI:
     reg = load()
+    # The registry's port is the default; the settings hold the one this Mac actually uses, because
+    # 8000 is the first port something else grabs and the interface has to offer a way out.
+    wanted = st.load().get("engine_port")
+    if isinstance(wanted, int) and 1024 <= wanted <= 65535:
+        reg.port = wanted
     sup = Supervisor(reg)
     stamp = {"value": registry_stamp()}
 
@@ -488,8 +494,20 @@ def create_app() -> FastAPI:
             return {"ok": False, "error": "the swap threshold must be between 1 and 64 GB"}
         if "theme" in changes and changes["theme"] not in ("system", "dark", "light"):
             return {"ok": False, "error": "unknown theme: choose system, dark or light"}
+        if "engine_port" in changes:
+            port = int(changes["engine_port"])
+            if not 1024 <= port <= 65535:
+                return {"ok": False, "error": "the port must be between 1024 and 65535; 8000 is the usual one"}
+            running = sup.status().get("running")
+            if running:
+                return {"ok": False, "error": "stop the program first, then change the port it listens on"}
+            if port != reg.port and port_busy(port):
+                return {"ok": False, "error": f"port {port} is already used by another program: choose another one"}
+            changes["engine_port"] = port
         autostart = changes.pop("autostart", None)
         saved = st.save(changes)
+        if "engine_port" in changes:
+            reg.port = int(changes["engine_port"])
         if autostart is not None and not os.environ.get("LLM_HUB_PARENT_PID"):
             # A panel in its window leaves this alone: the application bundle is the login item, and the
             # page asks the window for it. Writing an agent here would start a second panel, with a

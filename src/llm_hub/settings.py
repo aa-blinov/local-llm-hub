@@ -6,6 +6,8 @@ Fields:
   download_dir   — folder for new model downloads; empty = default Hugging Face cache
   hf_token       — Hugging Face token for gated models; empty = not used
   swap_warn_gb   — swap size above which a warning is shown
+  engine_port    — the port the program listens on; opencode is pointed at it, and another program
+                   on 8000 is a reason to change it rather than a dead end
   theme          — system | dark | light. Kept here so it survives a new port, which is how the window
                    starts the panel: `localStorage` belongs to the address, and the address changes.
 """
@@ -23,6 +25,7 @@ DEFAULTS = {
     "download_dir": "",
     "hf_token": "",
     "swap_warn_gb": 12,
+    "engine_port": 8000,
     "theme": "system",  # system | dark | light, kept here because the window changes its port
 }
 
@@ -47,6 +50,13 @@ def save(changes: dict) -> dict:
         data["start_view"] = "simple"
     if data.get("theme") not in ("system", "dark", "light"):
         data["theme"] = "system"
+    try:
+        data["engine_port"] = int(data.get("engine_port") or 8000)
+    except (TypeError, ValueError):
+        # A hand-edited file is a reason to use the usual port, not a reason to refuse to save.
+        data["engine_port"] = 8000
+    if not 1024 <= data["engine_port"] <= 65535:
+        data["engine_port"] = 8000
     SETTINGS_PATH.parent.mkdir(parents=True, exist_ok=True)
     tmp = SETTINGS_PATH.with_suffix(".tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

@@ -15,6 +15,7 @@
   import { renderAnswer } from '../lib/markup.js';
   import { nowTick } from '../lib/nowTick.js';
   import { friendly } from '../api.js';
+  import { linkHint } from '../lib/linkHint.js';
 
   // The recommended model is fetched when the catalog first arrives and
   // whenever the purpose changes.
@@ -91,6 +92,18 @@
     ? Object.entries(SIMPLE_PRESETS).filter(([k]) => $catalog.presets[k]).map(([k, label]) => ({ value: k, label }))
     : [];
 
+  // A finished step folds into its own line: what is done does not need a screen, only a way back.
+  let openStep1 = false;
+  let openStep2 = false;
+  $: step1Folded = engineOk && !openStep1;
+  $: step2Folded = modelOk && !openStep2;
+  $: engineDoneText = engineOk
+    ? `Installed${info && info.engine ? ' — ' + ($catalog.engines[info.engine] ? $catalog.engines[info.engine].label : info.engine) : ''}`
+    : '';
+  $: modelDoneText = modelOk
+    ? `${model} on disk${sm.size ? ', ' + sm.size : ''}`
+    : '';
+
   async function send() {
     if ($chatBusy) return;
     simpleChatStat.set('Thinking… An answer usually takes 2–30 seconds.');
@@ -108,23 +121,33 @@
 </script>
 
 <Stack gap="xl" class="pb-8">
+  <h1 class="sr-only">Simple: four steps from an empty Mac to an answer</h1>
   <div>
-    <div class="loader" style:visibility={loaderVisible ? 'visible' : 'hidden'}>
-      <div class="ld-top">
-        <span>{loaderLabel}</span>
-        <span class="ld-pct">{loaderPct != '' ? loaderPct + '%' : ''}</span>
+    {#if loaderVisible}
+      <div class="loader">
+        <div class="ld-top">
+          <span>{loaderLabel}</span>
+          <span class="ld-pct">{loaderPct != '' ? loaderPct + '%' : ''}</span>
+        </div>
+        <Progress value={loaderPct === '' ? 0 : loaderPct} indeterminate={loaderState ? loaderState.indet : false} label={loaderLabel} />
       </div>
-      <Progress value={loaderPct === '' ? 0 : loaderPct} indeterminate={loaderState ? loaderState.indet : false} label={loaderLabel} />
-    </div>
-    <p class="intro">Complete the steps in order. A green step is done.</p>
+    {/if}
+    <p class="intro">Complete the steps in order. A finished step turns into one line, and Change opens it again.</p>
   </div>
 
   <div class="step" class:done={engineOk}>
     <div class="num">1</div>
     <div>
-      <div class="step-head"><h3>Install the model program</h3>{#if engineOk}<Badge tone="success" class="border border-line rounded-full px-2">done</Badge>{/if}</div>
-      <p class="explain">This is the program that runs models on your Mac. You install it once: about 2 GB, 3–5 minutes.</p>
-      {#if !engineOk}
+      <div class="step-head">
+        <h2>Install the model program</h2>
+        {#if engineOk}
+          <Badge tone="success" class="border border-line rounded-full px-2">done</Badge>
+          <span class="muted">{engineDoneText}</span>
+          {#if !openStep1}<Button size="sm" variant="quiet" on:click={() => (openStep1 = true)}>Change</Button>{/if}
+        {/if}
+      </div>
+      {#if !step1Folded}
+        <p class="explain">This is the program that runs models on your Mac. You install it once: about 2 GB, 3–5 minutes.</p>
         <Card padding="lg" class="shadow-none">
           <div class="msg">{engineText}</div>
           {#if !engineBtnHidden}
@@ -140,7 +163,15 @@
   <div class="step" class:done={modelOk}>
     <div class="num">2</div>
     <div>
-      <div class="step-head"><h3>Choose and download a model</h3>{#if modelOk}<Badge tone="success" class="border border-line rounded-full px-2">done</Badge>{/if}</div>
+      <div class="step-head">
+        <h2>Choose and download a model</h2>
+        {#if modelOk}
+          <Badge tone="success" class="border border-line rounded-full px-2">done</Badge>
+          <span class="muted">{modelDoneText}</span>
+          {#if !openStep2}<Button size="sm" variant="quiet" on:click={() => (openStep2 = true)}>Change</Button>{/if}
+        {/if}
+      </div>
+      {#if !step2Folded}
       <p class="explain">The model is the assistant itself: all its knowledge is stored in it. It downloads once and takes a lot of disk space.</p>
       <Card padding="lg" class="shadow-none">
         <Select label="What do you need it for?" options={purposeOptions} value={$simp.purpose} on:change={(e) => setSimplePurpose(e.detail.value)} />
@@ -150,28 +181,37 @@
             <Button variant="secondary" on:click={useRecommendedModel}>Use the recommended model</Button>
           {/if}
         </div>
+        {#if $recommendButton}
+          <p class="hint" use:linkHint>The model chosen below is a different one, and it stays on disk. This button switches to the
+            recommended model and downloads it if it is not here yet.</p>
+        {/if}
         <Select label="Model" class="block" options={simpleModelOptions($catalog)} value={model} on:change={(e) => setSimpleModel(e.detail.value)} />
-        <p class="hint">{modelInfoText}</p>
+        <p class="hint" use:linkHint>{modelInfoText}</p>
         {#if $simpleModes.length >= 2}
           <Select label="How it answers" class="block" options={$simpleModes} value={$simp.mode} on:change={(e) => setSimpleMode(e.detail.value)} />
         {/if}
         <div class="row-actions">
-          <Button variant={modelBtnPrimary ? 'primary' : 'secondary'} disabled={modelBtnDisabled} on:click={() => startModelDownload(model)}>
-            {modelOk ? 'Downloaded' : 'Download model'}
-          </Button>
+          {#if modelOk}
+            <span class="muted">On disk{sm.size ? ', ' + sm.size : ''}. Nothing to download.</span>
+          {:else}
+            <Button variant={modelBtnPrimary ? 'primary' : 'secondary'} disabled={modelBtnDisabled} on:click={() => startModelDownload(model)}>Download model</Button>
+          {/if}
           {#if $cancelVisible}
             <Button variant="quiet" on:click={cancelModelDownload}>Cancel download</Button>
           {/if}
         </div>
-        <div class="msg" class:good={modelOk}>{modelText}</div>
+        {#if !modelOk}
+          <div class="msg">{modelText}</div>
+        {/if}
       </Card>
+      {/if}
     </div>
   </div>
 
   <div class="step" class:done={isThis && $status && $status.ready}>
     <div class="num">3</div>
     <div>
-      <div class="step-head"><h3>Start the assistant</h3>{#if isThis && $status && $status.ready}<Badge tone="success" class="border border-line rounded-full px-2">done</Badge>{/if}</div>
+      <div class="step-head"><h2>Start the assistant</h2>{#if isThis && $status && $status.ready}<Badge tone="success" class="border border-line rounded-full px-2">done</Badge>{/if}</div>
       <p class="explain">Chat is for everyday questions and starts faster. Coding is for working with programs, remembers more text and needs more memory.</p>
       <Card padding="lg" class={'shadow-none ' + (ready1 ? '' : 'opacity-60')}>
         <Select label="Mode" options={simplePresetOptions} value={$simp.preset} on:change={(e) => setSimplePreset(e.detail.value)} />
@@ -179,10 +219,11 @@
           <Notice tone={$verdictSimple.tone || 'info'} class="block">{$verdictSimple.message}</Notice>
         {/if}
         <div class="actions">
-          <Button variant={startPrimary ? 'primary' : 'secondary'} disabled={startDisabled} on:click={startSimple}>Start</Button>
-          <Button variant="secondary" disabled={stopDisabled} on:click={stopEngineAction}>Stop</Button>
+          <Button variant={$verdictSimple.verdict === 'risk' ? 'secondary' : (startPrimary ? 'primary' : 'secondary')} disabled={startDisabled} on:click={startSimple}>{$verdictSimple.verdict === 'risk' ? 'Start anyway' : 'Start'}</Button>
+          <Button variant="secondary" disabled={stopDisabled} title={stopDisabled ? 'The assistant is not running' : 'Stop the assistant'} on:click={stopEngineAction}>Stop</Button>
         </div>
         <div class="msg" class:good={runGood}>{runText}</div>
+        <p class="hint" use:linkHint>Starting loads the model from disk into memory: about a minute. The line at the bottom of the sidebar counts the wait and says “running” when it is ready.</p>
       </Card>
     </div>
   </div>
@@ -190,16 +231,16 @@
   <div class="step" class:done={false}>
     <div class="num">4</div>
     <div>
-      <h3>Ask the assistant</h3>
+      <h2>Ask the assistant</h2>
       <p class="explain">Type a question and press Send. An answer usually takes 2–30 seconds.</p>
       <Card padding="lg" class={'shadow-none ' + (chatReady ? '' : 'opacity-60')}>
-        <TextArea bind:value={prompt} placeholder="For example: explain in simple words what a model is" rows={4} />
+        <TextArea label="Your question" bind:value={prompt} placeholder="For example: explain in simple words what a model is" rows={4} />
         <div class="row-actions">
           <Button variant="primary" disabled={!chatReady || $chatBusy} on:click={send}>Send</Button>
         </div>
         <Prose class="answer">{@html answerHtml}</Prose>
         <div class="row-actions">
-          <Button variant="secondary" disabled={!$lastAnswer || $chatBusy || sending} on:click={copyAnswer}>Copy answer</Button>
+          <Button variant="secondary" disabled={!$lastAnswer || $chatBusy || sending} title={$lastAnswer ? 'Copy the last answer' : 'There is no answer to copy yet'} on:click={copyAnswer}>Copy answer</Button>
         </div>
         <p class="muted" id="s-chatstat">{$simpleChatStat}</p>
         <p class="muted">The assistant can make mistakes. Check important facts in reliable sources.</p>

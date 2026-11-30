@@ -2,6 +2,68 @@
 
 All notable changes. Newest versions first, in the Keep a Changelog format.
 
+## [1.0.3] - 2026-11-30
+
+Four people used the panel in this release and said where it got in their way: someone who has never run a model,
+someone who runs several engines, someone judging the design, and someone checking the keyboard.
+
+### Changed
+
+- A finished step folds into one line: the number turns into a tick, the line says what the step did - "Installed -
+MLX (mlx_vlm.server)", "ornith-4bit on disk, about 18 GiB" - and a Change button opens the step again. Before this, two
+finished steps took the whole first screen, and Start, the one thing a newcomer needs, sat below the fold.
+- The bar that shows a download or an install no longer keeps its place while nothing is happening: it appears when
+there is something to show. A blank strip of 64 px used to sit above the first sentence of the Simple view.
+- The memory advice on the Simple view is the panel's own sentence, numbers included, with one next step that is
+actually open: Chat is offered only when Chat is not already the chosen mode. It used to say "Choose the Chat mode"
+while Chat was chosen, without a single figure.
+- The Program log is a tail. It is read every two seconds while the Settings view is on screen, the line under it says
+how old the last read is, and an empty log says that nothing has run yet instead of showing an empty frame. Long tokens
+wrap instead of running under the right edge.
+- A hint is read in one movement of the eye: 68 characters to the line instead of 116. A status chip never splits into
+two lines at a narrow width.
+- "On disk. Nothing to download" is a sentence, not a disabled button that says "Model on disk" or "Downloaded" and
+leaves a person wondering whether it is a state or an action.
+- The last column of every table has a name, Actions, so a screen reader announces it and the heading stops looking
+like an empty box.
+
+- The warning about memory speaks the interface's own words: "It will not all fit in memory, so the program may be
+very slow or fail to start. Shorten the conversation or close other apps." Nothing there says swap or context length
+while the field is called Conversation length, and a start under that warning is the second action, named Start anyway.
+- The Program log says how old its last read is and the line keeps counting ("Updated 4 s ago"), so a person can tell
+a quiet program from a stopped poll.
+- A program without a prefix cache says so where the choice is made: the four fields it does not have are named instead
+of vanishing without a word.
+- Clear cache and Update opencode describe what they do a line under themselves, not in a tooltip: one deletes the saved
+conversation starts and leaves the models, the other writes the provider block and leaves the rest of the config alone.
+- The folder field says "One folder per line" and shows its examples as a hint under it, so three paths in the box no
+longer look like three folders already added.
+- The recommendation on the Simple view says whether the chosen model is the recommended one, and what the button will
+do when it is not.
+
+- The port the program listens on is a setting, not a constant. 8000 is the port everything else grabs first, and
+until now a taken 8000 was a dead end: the field is in General settings, it refuses a port another program holds with a
+sentence that says so, refuses to change while the program runs, and the status card and the opencode block follow it.
+- Each program keeps its own settings. Switching MLX to llama.cpp used to throw the conversation length away and hide
+four fields without a word; now every program remembers its model, conversation length and prefix-cache choices, and
+switching back restores them.
+- The Status card of a stopped program is one line - "Not running" - instead of nine rows of dashes; the rows appear when
+there is something to measure, and the empty chart about the program is not drawn at all.
+- A question names its answers: "Download / Not now", "Install / Not now", "Remove / Keep it", "Start anyway / Cancel".
+- Every hint is part of the field above it for a screen reader (`aria-describedby`), through one small action in
+`frontend/src/lib/linkHint.js`, so the sentence that explains a decision is read with the control.
+- Settings and Programs and models have a heading of their own, like the Simple view.
+
+### Fixed
+
+- The confirmation dialog takes the keyboard: focus moves to Cancel when it opens, Tab goes round its two buttons
+instead of walking into the page behind the scrim, and the question is announced through a heading. Escape still
+closes it.
+- Every field has a name: the repository to add, the folders to search and the question on the Simple view had only a
+placeholder. The two "Add" buttons are now "Add repository" and "Add folder".
+- The Simple view has a heading again - a hidden h1 for the page and h2 for its steps, which were h3 under a page that
+had no h1 at all.
+
 ## [1.0.2] - 2026-11-30
 
 ### Fixed

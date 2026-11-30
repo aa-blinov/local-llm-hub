@@ -29,6 +29,7 @@ export const brewMissing = writable(false);
 export const brewMsg = writable('');
 export const appSettings = writable(null);
 export const logText = writable('');
+export const logAt = writable(0);          // when the log was last read, so the page can say how old it is
 export const historyEvents = writable([]);
 export const statusError = writable(false); // "panel unavailable"
 
@@ -199,29 +200,52 @@ async function doPreflight() {
   const ctxSimple = c && c.presets[s.preset] ? c.presets[s.preset].ctx : 32768;
   if (s.model) {
     const v = await getPreflight(`model=${encodeURIComponent(s.model)}&ctx=${ctxSimple}`);
-    const text = {
-      ok: { tone: 'success', message: 'There is enough memory.' },
-      tight: { tone: 'warning', message: 'Memory is tight. Close large apps such as browsers with many tabs or video editors.' },
-      risk: { tone: 'danger', message: 'There may not be enough memory. Choose the Chat mode or close other apps.' },
-    }[v.verdict] || { tone: 'neutral', message: 'Memory check is not available.' };
-    verdictSimple.set({ verdict: v.verdict || '', message: text.message, tone: text.tone });
+    // The panel's own sentence carries the numbers, so it is the one shown; the only thing added
+    // here is the next step that is actually open to this person - and Chat is offered only when
+    // Chat is not the mode already chosen.
+    const said = v.message || '';
+    const chatCtx = c && c.presets.chat ? c.presets.chat.ctx : null;
+    const smaller = chatCtx != null && s.preset !== 'chat' && ctxSimple > chatCtx;
+    // The panel's sentence already says what to do with a risk; only the smaller-mode hint is new.
+    const next = smaller ? ' The Chat mode keeps less text and fits more easily.' : '';
+    const advice = {
+      ok: { tone: 'success', message: said || 'There is enough memory.' },
+      tight: { tone: 'warning', message: (said || 'Memory is tight.') + ' Close large apps such as a browser with many tabs.' },
+      risk: { tone: 'danger', message: (said || 'There may not be enough memory.') + next },
+    }[v.verdict] || { tone: 'neutral', message: said || 'Memory check is not available.' };
+    verdictSimple.set({ verdict: v.verdict || '', message: advice.message, tone: advice.tone });
     simpleRisk.set(v.verdict === 'risk');
   }
 }
 
 // ---- field handlers of the Settings launch panel ----
+// What was chosen for each program, so switching back and forth does not throw work away: the four
+// fields one program does not have (prefix cache, its limit, the compressed memory) belong to the
+// program that has them, and each program keeps its own conversation length.
+const perEngine = {};
+
 export function setAdvEngine(key) {
-  // fillModels() + fillCtx(): a fresh option list makes the selects fall back
-  // to their first choice, so the model, context and prefill follow.
   const c = get(catalog);
   const e = c.engines[key];
   const models = modelsForEngine(c, key);
   const first = (list) => String(list && list.length ? list[0] : '');
   adv.update((v) => {
-    const keepModel = models.some((o) => o.value === v.model) ? v.model : (models[0] ? models[0].value : '');
-    const keepCtx = (e.ctx_choices || []).includes(Number(v.ctx)) && String(v.ctx) !== '' ? v.ctx : first(e.ctx_choices);
-    const keepPrefill = (e.prefill_choices || []).includes(Number(v.prefill)) && String(v.prefill) !== '' ? v.prefill : first(e.prefill_choices);
-    return { ...v, engine: key, model: keepModel, ctx: keepCtx, prefill: keepPrefill };
+    // Remember where we were before leaving this program.
+    if (v.engine && v.engine !== key) perEngine[v.engine] = { ...v };
+    const kept = perEngine[key];
+    const wanted = (choice) => (e[choice] || []).map(String);
+    const keepModel = models.some((o) => o.value === v.model) ? v.model
+      : (kept && models.some((o) => o.value === kept.model) ? kept.model : (models[0] ? models[0].value : ''));
+    const ctxOk = wanted('ctx_choices').includes(String(v.ctx)) && String(v.ctx) !== '';
+    const keepCtx = ctxOk ? v.ctx
+      : (kept && wanted('ctx_choices').includes(String(kept.ctx)) ? kept.ctx : first(e.ctx_choices));
+    const prefillOk = wanted('prefill_choices').includes(String(v.prefill)) && String(v.prefill) !== '';
+    const keepPrefill = prefillOk ? v.prefill
+      : (kept && wanted('prefill_choices').includes(String(kept.prefill)) ? kept.prefill : first(e.prefill_choices));
+    const cache = kept && e.key === 'mlx'
+      ? { apc: kept.apc, apcmem: kept.apcmem, kvbits: kept.kvbits, ctxTouched: kept.ctxTouched }
+      : { apc: v.apc, apcmem: v.apcmem, kvbits: v.kvbits, ctxTouched: v.ctxTouched };
+    return { ...v, engine: key, model: keepModel, ctx: keepCtx, prefill: keepPrefill, ...cache };
   });
   refreshPreflight();
   refreshCtxAdvice();
@@ -308,7 +332,8 @@ export async function startModelDownload(key) {
   const info = c.models[key];
   if (!info) return;
   const size = (info.simple || {}).size || '';
-  const yes = await confirmBox(`Download "${info.label}"${size ? ' (' + size + ')' : ''}? It can take 10 to 40 minutes. You can close this window; the download continues.`);
+  const yes = await confirmBox(`Download "${info.label}"${size ? ' (' + size + ')' : ''}? It can take 10 to 40 minutes. You can close this window; the download continues.`,
+    { ok: 'Download', cancel: 'Not now' });
   if (!yes) return;
   const r = await startDownload(key);
   if (!r.ok) { flashMsg(simpleModelMsg, friendly(r.error)); dlStateMsg.set(friendly(r.error)); return; }
@@ -380,7 +405,8 @@ export async function installEngineForSimple() {
   const s = get(simp);
   const key = c.models[s.model].engine;
   const label = c.engines[key].label;
-  const yes = await confirmBox(`Install "${label}"? It takes about 2 GB and 3–5 minutes. You can close this window; the install continues.`);
+  const yes = await confirmBox(`Install "${label}"? It takes about 2 GB and 3–5 minutes. You can close this window; the install continues.`,
+    { ok: 'Install', cancel: 'Not now' });
   if (!yes) return;
   const r = await installComponent(`engine:${key}`);
   if (!r.ok) { flashMsg(simpleEngineMsg, friendly(r.error)); return; }
@@ -392,7 +418,8 @@ export async function installEngineForSimple() {
 export async function startAdvanced() {
   const a = get(adv);
   if (get(verdictAdv).verdict === 'risk') {
-    const yes = await confirmBox('This model may not fit in memory. Starting it can slow the Mac down a lot or fail. Start anyway?');
+    const yes = await confirmBox('This model may not fit in memory. Starting it can slow the Mac down a lot or fail. Start anyway?',
+    { ok: 'Start anyway', cancel: 'Cancel' });
     if (!yes) return;
   }
   actMsg.set('Starting…');
@@ -413,7 +440,8 @@ export async function startAdvanced() {
 export async function startSimple() {
   const s = get(simp);
   if (get(simpleRisk)) {
-    const yes = await confirmBox('This model may not fit in memory. Starting it can slow the Mac down a lot or fail. Start anyway?');
+    const yes = await confirmBox('This model may not fit in memory. Starting it can slow the Mac down a lot or fail. Start anyway?',
+    { ok: 'Start anyway', cancel: 'Cancel' });
     if (!yes) return;
   }
   say('Starting…');
@@ -574,6 +602,7 @@ export async function refreshLog() {
   try {
     const { log } = await getLog();
     logText.set(log);
+    logAt.set(Date.now());
   } catch (e) {}
 }
 
@@ -607,7 +636,8 @@ export async function loadComponents() {
 
 export async function componentAction(act, id, label) {
   if (act === 'uninstall') {
-    const yes = await confirmBox(`Remove "${label}"? Its files will be deleted. You can install it again later.`);
+    const yes = await confirmBox(`Remove "${label}"? Its files will be deleted. You can install it again later.`,
+    { ok: 'Remove', cancel: 'Keep it' });
     if (!yes) return null;
     const r = await uninstallComponent(id);
     if (!r.ok) { toast({ description: friendly(r.error), tone: 'danger' }); return null; }

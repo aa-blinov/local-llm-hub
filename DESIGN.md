@@ -243,6 +243,12 @@ under MLX, under mlx-lm and under Rapid-MLX, and the engine a person picks is wh
 what makes the panel a hub rather than a launcher: four engines, one set of models on disk, and the choice of server is a
 choice and not a re-download.
 
+The port belongs to the person, not to the product. 8000 is what a registry ships with and what everything else on a
+Mac with a developer setup grabs first, so the port is a setting: it is refused in a sentence that names the reason
+(another program holds it, or the program is running) and the status card and the opencode block follow it. What each
+program was set up with is remembered per program, so switching MLX to llama.cpp and back returns the conversation
+length and the prefix-cache choices instead of the defaults.
+
 A program is installed from where its own project publishes it. A `pip` record names a package on PyPI; a source
 that exists only as a repository is pinned to a full commit, because a tag can be moved under a build that has already
 happened, and every engine here is installed into the panel's own Python, next to the panel's own code. The removal

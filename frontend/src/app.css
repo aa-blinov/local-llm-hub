@@ -91,6 +91,9 @@ main { flex: 1; min-width: 0; height: 100vh; padding: var(--ui-space-comfortable
 .diag-grid { align-items: stretch; }
 .logpanel { display: flex; flex-direction: column; }
 .logpanel pre { flex: 1; min-height: 10rem; }
+/* Nothing written yet: the sentence stands in for the lines, in the colour of a hint, and stops
+   looking like a frame that failed to load. */
+.logpanel pre.empty { color: var(--ui-ink-soft); }
 
 /* Actions sit at the right edge of their block: the row grows to the left, so the eye finds the
    next step in the same corner on every card. */
@@ -126,8 +129,17 @@ main { flex: 1; min-width: 0; height: 100vh; padding: var(--ui-space-comfortable
   display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 0.875rem; background: var(--ui-bg); }
 .step.done .num { background: var(--ui-success-text); color: var(--ui-bg); border-color: var(--ui-success-text); }
 .step-head { display: flex; align-items: center; gap: var(--ui-space-comfortable); flex-wrap: wrap; }
-.step h3 { margin: 0 0 var(--ui-space-tight); }
-.explain { margin: 0 0 var(--ui-space-comfortable); color: var(--ui-ink-soft); }
+.step h2 { margin: 0 0 var(--ui-space-tight); }
+/* A heading that is read but not seen: the view has a name even when the screen shows steps only. */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap; border: 0; }
+/* A stopped program is one line with a grey dot, in the same shape as the sidebar's own status. */
+.status-line { display: flex; align-items: center; gap: var(--ui-space-snug); margin: 0; font-weight: 600; }
+.status-line + .hint { margin-top: var(--ui-space-tight); }
+.dot-idle { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--ui-ink-faint); }
+.explain { margin: 0 0 var(--ui-space-comfortable); color: var(--ui-ink-soft); max-width: 68ch; }
+/* A status chip is one shape: a narrow window may move it, never split it in two lines. */
+.rounded-full { white-space: nowrap; }
 .step.success .card { border-color: color-mix(in srgb, var(--ui-success-text) 40%, transparent); }
 .msg { margin-top: var(--ui-space-comfortable); min-height: 1.9em; }
 
@@ -137,7 +149,10 @@ main { flex: 1; min-width: 0; height: 100vh; padding: var(--ui-space-comfortable
 .ld-top { display: flex; justify-content: space-between; gap: var(--ui-space-comfortable); color: var(--ui-ink); margin-bottom: var(--ui-space-tight); }
 .ld-pct { color: var(--ui-ink-soft); font-variant-numeric: tabular-nums; }
 
-.hint { font-weight: 400; line-height: 1.5; color: var(--ui-ink-soft); margin: var(--ui-space-tight) 0 0; }
+.hint { font-weight: 400; line-height: 1.5; color: var(--ui-ink-soft); margin: var(--ui-space-tight) 0 0;
+  max-width: 68ch; }
+/* A hint in a row beside an action takes the room the action leaves, not the whole measure. */
+.hint.fill { max-width: none; }
 .hint.bad { color: var(--ui-danger-text); }
 .hint.warn { color: var(--ui-warning-text); }
 .muted { color: var(--ui-ink-soft); }
@@ -146,7 +161,7 @@ main { flex: 1; min-width: 0; height: 100vh; padding: var(--ui-space-comfortable
 .hist-row { padding: var(--ui-space-snug) 0; border-bottom: 1px solid var(--ui-line); }
 .hist-row .t { color: var(--ui-ink-soft); font-variant-numeric: tabular-nums; }
 
-pre { margin: 0; overflow: auto; white-space: pre-wrap; font: 400 0.875rem/1.6 ui-monospace, Menlo, monospace; background: var(--ui-bg);
+pre { margin: 0; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 400 0.875rem/1.6 ui-monospace, Menlo, monospace; background: var(--ui-bg);
   border: 1px solid var(--ui-line); border-radius: var(--ui-radius); padding: var(--ui-space-comfortable); }
 pre.code { white-space: pre; padding: var(--ui-space-base) var(--ui-space-comfortable); }
 
@@ -175,7 +190,6 @@ pre.code { white-space: pre; padding: var(--ui-space-base) var(--ui-space-comfor
 @media (max-width: 1100px) {
   body { overflow: auto; }
   main { height: auto; }
-  .step { grid-template-columns: 1fr; }
 }
 
 .side-theme { width: 100%; text-align: left; }

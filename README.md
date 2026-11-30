@@ -33,13 +33,14 @@ The installer creates the environment, installs the packages, builds llama.cpp w
 ## What it does
 
 - **Four engines.** MLX (`mlx_vlm.server`) and Apple's `mlx-lm` and `rapid-mlx` for models in MLX format, llama.cpp (`llama-server`, Metal) for GGUF. You choose the engine during installation or in the interface, and one downloaded model can be served by any engine that reads its format.
-- **Memory check before start.** The panel estimates the weights, the KV cache and the prefix cache for the chosen conversation length and compares them with available memory. It warns you before the model loads.
+- **Memory check before start.** The panel estimates the weights, the KV cache and the prefix cache for the chosen conversation length and compares them with available memory. It warns you before the model loads, in plain words, and Start becomes a second action named "Start anyway" so a warning is not a wall.
 - **Long conversations, less memory.** For MLX models the KV cache can be stored in 8-bit or 4-bit (4-bit is the default). Context sizes run from 32k to 256k tokens; the panel shows which of them fit this Mac.
 - **Automatic restart.** If an engine crashes, it restarts by itself, at most three times in ten minutes. Every event is written to a local history.
 - **Model downloads** from Hugging Face in the background, with progress, resume after an interruption and cancel. Gated models are supported with a token.
 - **Existing models.** Point the panel at a folder with models (an external drive, LM Studio) and it uses them without downloading again.
 - **opencode integration.** A button writes a `local-hub` provider into the opencode configuration with the context selected in the panel and a 32k output limit. Other providers are left untouched, and a backup is created first.
-- **Settings.** Autostart at login, start view, download folder, token, swap warning threshold. Light, dark or automatic theme.
+- **Settings.** Autostart at login, start view, download folder, the port the program listens on, token, swap warning threshold. Light, dark or automatic theme.
+- **Each program keeps its own settings.** Model, conversation length, reading step and prefix-cache choices are remembered per engine, so switching MLX to llama.cpp and back restores what you had rather than starting over.
 
 The app writes to disk in its data folder - the project folder for a clone, `~/Library/Application Support/Local LLM Hub` for the window - and to a few standard locations: the Hugging Face cache, the opencode configuration (`~/.config/opencode/`) and, if autostart is on, a launch agent in `~/Library/LaunchAgents/`. Settings that contain a token are stored in `config/settings.json` with owner-only permissions, and they are excluded from git.
 
