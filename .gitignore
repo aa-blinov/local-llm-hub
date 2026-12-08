@@ -12,6 +12,8 @@ config/*.tmp
 .impeccable/hook.cache.json
 .playwright-mcp/
 .impeccable/critique/
+.impeccable/mocks/
+.impeccable/questions/
 app/macos/build/
 node_modules/
 release/

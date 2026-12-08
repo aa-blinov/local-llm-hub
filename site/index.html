@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Run local language models on Apple Silicon with a memory-aware panel, five engines and one-click setup.">
+  <meta name="theme-color" content="#fbf1c7">
+  <title>Local LLM Hub — your Mac, your model</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/fonts/medeo-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/medeo-mono.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main" data-i18n="skip">Skip to content</a>
+
+  <header class="site-header">
+    <a class="brand" href="#" aria-label="Local LLM Hub">
+      <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
+        <rect x="2" y="2" width="60" height="60" rx="14" fill="var(--surface)" stroke="var(--line)"/>
+        <circle cx="22" cy="32" r="5" fill="var(--accent)"/>
+        <rect x="34" y="27" width="16" height="10" rx="5" fill="var(--ink)"/>
+      </svg>
+      <span>Local LLM Hub</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary">
+      <a href="#how" data-i18n="navHow">How it works</a>
+      <a href="#engines" data-i18n="navEngines">Engines</a>
+      <a href="#privacy" data-i18n="navPrivacy">Privacy</a>
+      <a href="https://github.com/aa-blinov/local-llm-hub" target="_blank" rel="noreferrer">GitHub</a>
+    </nav>
+    <button class="lang-toggle" type="button" aria-label="Switch language">RU</button>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="how" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <h1 id="hero-title" data-i18n="heroTitle">A local assistant in four deliberate steps.</h1>
+        <p class="lede" data-i18n="heroLede">Run a language model on your own Mac. The panel handles setup, downloads and memory checks, then gets out of the way.</p>
+
+        <ol class="steps">
+          <li>
+            <span class="step-number">1</span>
+            <div>
+              <h2 data-i18n="step1Title">Install an engine</h2>
+              <p data-i18n="step1Text">Choose MLX, llama.cpp, mlx-lm, Rapid-MLX or oMLX. The panel installs it and keeps the log readable.</p>
+            </div>
+          </li>
+          <li>
+            <span class="step-number">2</span>
+            <div>
+              <h2 data-i18n="step2Title">Download a model</h2>
+              <p data-i18n="step2Text">Fetch from Hugging Face with progress, resume after an interruption, or point the panel at models already on disk.</p>
+            </div>
+          </li>
+          <li>
+            <span class="step-number">3</span>
+            <div>
+              <h2 data-i18n="step3Title">Start the assistant</h2>
+              <p data-i18n="step3Text">Weights, KV cache and prefix cache are estimated before launch. If the Mac is short on memory, the panel says so first.</p>
+            </div>
+          </li>
+          <li>
+            <span class="step-number">4</span>
+            <div>
+              <h2 data-i18n="step4Title">Ask a question</h2>
+              <p data-i18n="step4Text">Type in the panel and send. The answer is generated on this Mac; conversation text is not stored.</p>
+            </div>
+          </li>
+        </ol>
+      </div>
+
+      <aside class="install-card" aria-labelledby="install-title">
+        <h2 id="install-title" data-i18n="installTitle">Install on your Mac.</h2>
+        <p data-i18n="installText">One command creates the environment, installs MLX and opens the panel.</p>
+        <div class="command">
+          <code>./scripts/bootstrap.sh --engine mlx</code>
+          <button type="button" class="copy-button" data-copy="command" data-i18n="copy">Copy</button>
+        </div>
+        <a class="button button-primary" href="https://github.com/aa-blinov/local-llm-hub/releases/latest" target="_blank" rel="noreferrer" data-i18n="download">Download release</a>
+        <a class="button button-secondary" href="https://github.com/aa-blinov/local-llm-hub#installation" target="_blank" rel="noreferrer" data-i18n="guide">Installation guide</a>
+        <ul class="requirements">
+          <li><span data-i18n="reqSystem">System</span><b>Apple Silicon</b></li>
+          <li><span data-i18n="reqDisk">Free disk</span><b data-i18n="reqDiskValue">About 20 GB</b></li>
+          <li><span data-i18n="reqTools">Tools</span><b>Xcode CLT</b></li>
+          <li><span data-i18n="reqLicense">License</span><b>MIT</b></li>
+        </ul>
+      </aside>
+
+      <figure class="hero-proof">
+        <div class="window">
+          <div class="window-bar">
+            <span>Local LLM Hub</span>
+            <span class="window-status"><i></i><span data-i18n="ready">Ready to start</span></span>
+          </div>
+          <img src="assets/img/simple.png" alt="Local LLM Hub Simple view" data-i18n-alt="simpleAlt" width="1280" height="720">
+        </div>
+        <figcaption data-i18n="proofCaption">The Simple view keeps the next action visible and the finished steps folded away.</figcaption>
+      </figure>
+    </section>
+
+    <section class="engine-section" id="engines" aria-labelledby="engines-title">
+      <div class="section-heading">
+        <h2 id="engines-title" data-i18n="enginesTitle">Pick the engine that fits the model.</h2>
+        <p data-i18n="enginesText">MLX folders can run on MLX, mlx-lm, Rapid-MLX and oMLX. GGUF files run on llama.cpp with Metal. The model is downloaded once.</p>
+      </div>
+      <div class="engine-grid">
+        <article><h3>MLX</h3><p data-i18n="engineMlx">mlx-vlm with prefix cache, KV compression and long contexts.</p></article>
+        <article><h3>llama.cpp</h3><p data-i18n="engineLlama">GGUF and multimodal models served locally with Metal.</p></article>
+        <article><h3>mlx-lm</h3><p data-i18n="engineMlxLm">Apple's compact server for supported MLX language models.</p></article>
+        <article><h3>Rapid-MLX</h3><p data-i18n="engineRapid">OpenAI- and Anthropic-compatible serving for coding agents.</p></article>
+        <article class="engine-featured"><h3>oMLX <span data-i18n="new">New</span></h3><p data-i18n="engineOmlx">Continuous batching and tiered SSD caching. Requires macOS 15+.</p></article>
+      </div>
+      <figure class="wide-proof">
+        <img src="assets/img/components.png" alt="Local LLM Hub Programs and models view" data-i18n-alt="componentsAlt" width="1280" height="720" loading="lazy">
+      </figure>
+    </section>
+
+    <section class="privacy-section" id="privacy" aria-labelledby="privacy-title">
+      <div>
+        <h2 id="privacy-title" data-i18n="privacyTitle">Your Mac keeps the conversation.</h2>
+      </div>
+      <div class="privacy-grid">
+        <article><h3 data-i18n="privacy1Title">No cloud inference</h3><p data-i18n="privacy1Text">The panel talks to engines on 127.0.0.1. Prompts and answers do not leave the Mac.</p></article>
+        <article><h3 data-i18n="privacy2Title">No telemetry</h3><p data-i18n="privacy2Text">The application does not send usage data. Network access is for package installation and model downloads.</p></article>
+        <article><h3 data-i18n="privacy3Title">No saved answers</h3><p data-i18n="privacy3Text">The event log records starts, stops and token counts, not conversation text.</p></article>
+      </div>
+    </section>
+
+    <section class="final-cta" aria-labelledby="final-title">
+      <div>
+        <h2 id="final-title" data-i18n="finalTitle">Start with one command.</h2>
+        <p data-i18n="finalText">The panel, the Electron window and the installation scripts are all in the repository.</p>
+      </div>
+      <div class="final-actions">
+        <a class="button button-primary" href="https://github.com/aa-blinov/local-llm-hub/releases/latest" target="_blank" rel="noreferrer" data-i18n="download">Download release</a>
+        <a class="button button-secondary" href="https://github.com/aa-blinov/local-llm-hub" target="_blank" rel="noreferrer" data-i18n="viewSource">View source</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <span>Local LLM Hub · MIT</span>
+    <span data-i18n="footerNote">macOS · Apple Silicon · Everything stays on this Mac</span>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
