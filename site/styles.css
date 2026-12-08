@@ -199,7 +199,7 @@ h1 {
 .install-card > p:not(.card-label) { margin-bottom: 20px; color: var(--muted); font-size: 14px; }
 .command {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: 1fr;
   gap: 8px;
   align-items: stretch;
 }
@@ -215,6 +215,7 @@ h1 {
 }
 .copy-button {
   min-width: 44px;
+  min-height: 44px;
   padding: 0 10px;
   border: 1px solid var(--line);
   border-radius: 3px;
@@ -346,8 +347,6 @@ h1 {
   .steps li:not(:last-child)::after { left: 15px; top: 66px; }
   .step-number { width: 38px; height: 38px; }
   .install-card { padding: 22px; }
-  .command { grid-template-columns: 1fr; }
-  .copy-button { min-height: 44px; }
   .engine-grid { grid-template-columns: 1fr; }
   .privacy-grid { grid-template-columns: 1fr; }
   .final-actions { width: 100%; flex-direction: column; }
