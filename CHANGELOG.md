@@ -4,6 +4,11 @@ All notable changes. Newest versions first, in the Keep a Changelog format.
 
 ## [Unreleased]
 
+### Fixed
+
+- The landing page switches to a wider two-column hero earlier, keeps the install command readable, centers the
+  product proof and prevents mobile navigation labels from wrapping.
+
 ## [1.1.0] - 2026-12-08
 
 ### Added

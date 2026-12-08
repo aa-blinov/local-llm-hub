@@ -102,7 +102,7 @@ img { display: block; max-width: 100%; height: auto; }
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
-.site-nav a { text-decoration: none; border-bottom: 1px solid transparent; }
+.site-nav a { flex-shrink: 0; white-space: nowrap; text-decoration: none; border-bottom: 1px solid transparent; }
 .site-nav a:hover { border-bottom-color: var(--accent); }
 .lang-toggle {
   min-width: 44px;
@@ -121,8 +121,8 @@ img { display: block; max-width: 100%; height: auto; }
 main { width: min(1440px, 100%); margin: 0 auto; padding: 0 48px; }
 .hero {
   display: grid;
-  grid-template-columns: minmax(0, 1.08fr) 320px minmax(0, 0.92fr);
-  gap: 40px;
+  grid-template-columns: minmax(0, 1.08fr) 370px minmax(0, 0.92fr);
+  gap: 32px;
   align-items: start;
   padding: 64px 0 80px;
 }
@@ -246,7 +246,7 @@ h1 {
 .requirements li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; color: var(--muted); font-size: 12px; }
 .requirements b { color: var(--ink); font-weight: 600; }
 
-.hero-proof { margin: 0; }
+.hero-proof { margin: 0 auto; }
 .window { overflow: hidden; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
 .window-bar {
   min-height: 52px;
@@ -315,8 +315,8 @@ h1 {
   font: 11px/1.5 var(--mono);
 }
 
-@media (max-width: 1200px) {
-  .hero { grid-template-columns: minmax(0, 1fr) 320px; }
+@media (max-width: 1320px) {
+  .hero { grid-template-columns: minmax(0, 1fr) 370px; }
   .hero-proof { grid-column: 1 / -1; max-width: 760px; }
   .engine-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .privacy-section { grid-template-columns: 1fr; gap: 32px; }
@@ -346,6 +346,8 @@ h1 {
   .steps li:not(:last-child)::after { left: 15px; top: 66px; }
   .step-number { width: 38px; height: 38px; }
   .install-card { padding: 22px; }
+  .command { grid-template-columns: 1fr; }
+  .copy-button { min-height: 44px; }
   .engine-grid { grid-template-columns: 1fr; }
   .privacy-grid { grid-template-columns: 1fr; }
   .final-actions { width: 100%; flex-direction: column; }
