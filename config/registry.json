@@ -145,6 +145,26 @@
         131072
       ],
       "prefill_choices": []
+    },
+    "omlx": {
+      "label": "oMLX (continuous batching, SSD cache)",
+      "binary": "/opt/homebrew/bin/omlx",
+      "install": {
+        "kind": "brew",
+        "tap": "jundot/omlx",
+        "formula": "jundot/omlx/omlx"
+      },
+      "uninstall": {
+        "kind": "brew",
+        "formula": "jundot/omlx/omlx"
+      },
+      "health": "http://127.0.0.1:{port}/health",
+      "ready": "http_ok",
+      "note": "oMLX from Homebrew; continuous batching and tiered KV cache (requires macOS 15+)",
+      "experimental": true,
+      "min_macos": "15.0",
+      "ctx_choices": [],
+      "prefill_choices": []
     }
   },
   "models": {
@@ -188,7 +208,8 @@
       "engines": [
         "mlx",
         "mlx-lm",
-        "rapid-mlx"
+        "rapid-mlx",
+        "omlx"
       ]
     },
     "qwen36-35b-a3b-4bit": {
@@ -231,7 +252,8 @@
       "engines": [
         "mlx",
         "mlx-lm",
-        "rapid-mlx"
+        "rapid-mlx",
+        "omlx"
       ]
     },
     "groot-19b-a3b-optiq4": {
@@ -275,7 +297,8 @@
       "engines": [
         "mlx",
         "mlx-lm",
-        "rapid-mlx"
+        "rapid-mlx",
+        "omlx"
       ]
     },
     "kat-coder-v2-optiq4": {
@@ -319,7 +342,8 @@
       "engines": [
         "mlx",
         "mlx-lm",
-        "rapid-mlx"
+        "rapid-mlx",
+        "omlx"
       ]
     }
   },

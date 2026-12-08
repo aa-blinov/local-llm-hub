@@ -7,9 +7,29 @@ variables and an optional KV flag, llama.cpp wants the multimodal projector besi
 """
 import json
 import os
+import shutil
 import urllib.request
+from pathlib import Path
 
-from .config import APC_DIR, Engine, Model
+from .config import APC_DIR, OMLX_DIR, Engine, Model
+
+
+def binary_path(engine: Engine) -> Path:
+    """Find a brew engine in Homebrew, the oMLX app shim, or its recorded path."""
+    raw = getattr(engine, "binary", None)
+    if not raw:
+        return raw
+    binary = Path(raw)
+    if binary.exists():
+        return binary
+    if (getattr(engine, "install", {}) or {}).get("kind") == "brew":
+        found = shutil.which(binary.name)
+        if found:
+            return Path(found)
+        shim = Path.home() / ".omlx" / "bin" / binary.name
+        if shim.exists():
+            return shim
+    return binary
 
 
 class Adapter:
@@ -76,7 +96,7 @@ class MLXAdapter(Adapter):
         argv = [
             # The server listens on 0.0.0.0 unless it is told otherwise, which would put an API without
             # a password on the whole local network. This Mac only, like every other engine here.
-            str(self.engine.binary), "--model", str(model.resolve()),
+            str(binary_path(self.engine)), "--model", str(model.resolve()),
             "--host", "127.0.0.1", "--port", str(self.port),
             "--max-kv-size", str(opts["ctx"]), "--max-num-seqs", "1",
             "--prefill-step-size", str(opts.get("prefill", 512)),
@@ -91,7 +111,7 @@ class LlamaCppAdapter(Adapter):
     def build_command(self, model, opts):
         env = dict(os.environ)
         argv = [
-            str(self.engine.binary), "-m", str(model.resolve()),
+            str(binary_path(self.engine)), "-m", str(model.resolve()),
             "-c", str(opts["ctx"]), "-ngl", str(opts.get("ngl", 999)),
             "-fa", "on", "--parallel", "1",
             "--host", "127.0.0.1", "--port", str(self.port),
@@ -102,6 +122,55 @@ class LlamaCppAdapter(Adapter):
 
     def chat_model_id(self, model, loaded):
         return model.key
+
+
+class OMLXAdapter(Adapter):
+    """oMLX discovers models from a directory and loads them on demand."""
+
+    @staticmethod
+    def model_dir(model: Model) -> Path | None:
+        resolved = model.resolve()
+        if resolved is None:
+            return None
+        # Scan the HF cache repository root so oMLX keeps its route-safe repository id.
+        return resolved.parent.parent if resolved.parent.name == "snapshots" else resolved
+
+    @staticmethod
+    def api_model_id(model: Model) -> str:
+        resolved = model.resolve()
+        if resolved is None:
+            return model.key
+        if resolved.parent.name == "snapshots":
+            cache_name = resolved.parent.parent.name
+            if cache_name.startswith("models--"):
+                encoded = cache_name[len("models--"):]
+                parts = encoded.split("--")
+                if len(parts) > 1:
+                    return f"{parts[0]}--{'--'.join(parts[1:])}"
+        return resolved.name
+
+    def build_command(self, model, opts):
+        resolved = self.model_dir(model)
+        argv = [
+            str(binary_path(self.engine)), "serve",
+            "--model-dir", str(resolved),
+            "--host", "127.0.0.1", "--port", str(self.port),
+            "--base-path", str(OMLX_DIR),
+            "--max-concurrent-requests", "1",
+            "--headless",
+        ]
+        if opts.get("apc", True):
+            argv += [
+                "--paged-ssd-cache-dir", str(APC_DIR),
+                "--paged-ssd-cache-max-size", f"{opts.get('apc_disk_gb', 10)}GB",
+                "--hot-cache-max-size", f"{opts.get('apc_mem_gb', 6)}GB",
+            ]
+        else:
+            argv.append("--no-cache")
+        return argv, dict(os.environ)
+
+    def chat_model_id(self, model, loaded):
+        return loaded or self.api_model_id(model)
 
 
 class GenericAdapter(Adapter):
@@ -116,7 +185,7 @@ class GenericAdapter(Adapter):
     def values(self, model: Model, opts: dict) -> dict:
         resolved = model.resolve()
         return {
-            "binary": str(self.engine.binary), "port": str(self.port), "ctx": str(opts.get("ctx")),
+            "binary": str(binary_path(self.engine)), "port": str(self.port), "ctx": str(opts.get("ctx")),
             "model": str(resolved) if resolved else "", "model_key": model.key,
             "prefill": str(opts.get("prefill", 512)), "kv_bits": str(opts.get("kv_bits") or ""),
             "ngl": str(opts.get("ngl", 999)),
@@ -141,7 +210,7 @@ class GenericAdapter(Adapter):
         return self.engine.health.format(port=self.port)
 
 
-ADAPTERS = {"mlx": MLXAdapter, "llamacpp": LlamaCppAdapter}
+ADAPTERS = {"mlx": MLXAdapter, "llamacpp": LlamaCppAdapter, "omlx": OMLXAdapter}
 
 
 def make_adapter(engine: Engine, port: int) -> Adapter:

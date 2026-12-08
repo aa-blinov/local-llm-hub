@@ -27,6 +27,7 @@ const {
 } = require('./window-state.cjs');
 const { readInterpreter, writeInterpreter } = require('./interpreter.cjs');
 const { isRunning } = require('./process-state.cjs');
+const { splashOptions, splashPath } = require('./splash.cjs');
 
 const APP_NAME = 'Local LLM Hub';
 const APP_HOST = '127.0.0.1';
@@ -61,6 +62,7 @@ app.setName(APP_NAME);
 app.setPath('userData', windowFolder());
 
 let mainWindow = null;
+let splashWindow = null;
 let backend = null;
 let backendPort = null;
 let appOrigin = null;
@@ -234,6 +236,25 @@ function showPanel(port) {
   createWindow();
 }
 
+function createSplash() {
+  if (splashWindow && !splashWindow.isDestroyed()) return;
+  splashWindow = new BrowserWindow({
+    ...splashOptions(screen.getPrimaryDisplay()),
+    webPreferences: { ...SECURE_WEB_PREFERENCES },
+  });
+  splashWindow.once('ready-to-show', () => {
+    if (splashWindow && !splashWindow.isDestroyed()) splashWindow.show();
+  });
+  splashWindow.on('closed', () => { splashWindow = null; });
+  splashWindow.loadFile(splashPath());
+}
+
+function closeSplash() {
+  const win = splashWindow;
+  splashWindow = null;
+  if (win && !win.isDestroyed()) win.close();
+}
+
 // MARK: - window
 
 function firstBackground() {
@@ -263,7 +284,10 @@ function createWindow() {
     },
   });
 
-  mainWindow.once('ready-to-show', () => mainWindow.show());
+  mainWindow.once('ready-to-show', () => {
+    mainWindow.show();
+    closeSplash();
+  });
   guardNavigation(mainWindow);
   watchRenderer(mainWindow);
   mainWindow.on('close', () => {
@@ -497,12 +521,14 @@ function stopBackend() {
 }
 
 function showFailure(message) {
+  closeSplash();
   const tail = logTail();
   dialog.showErrorBox(message, tail || 'Open the log to see what happened.');
 }
 
 async function boot() {
   try {
+    createSplash();
     const port = await startBackend();
     await waitForPanel(port);
     appOrigin = `http://${APP_HOST}:${port}`;
@@ -565,7 +591,7 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.on('window-all-closed', () => app.quit());
-  app.on('before-quit', () => { quitting = true; stopBackend(); });
+  app.on('before-quit', () => { quitting = true; closeSplash(); stopBackend(); });
   app.on('quit', stopBackend);
 
   // A logout or a `kill` from a script should stop the panel as well.

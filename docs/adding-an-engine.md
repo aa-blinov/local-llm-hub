@@ -33,13 +33,14 @@ That is enough for Install, Remove, Start, Stop, the log, the state, the context
 | --- | --- |
 | `label` | the name a person reads in the list |
 | `binary` | the program the launcher runs. A path starting with `./` is inside the data folder, so an installed application keeps it in Application Support |
-| `install` | how the program gets here. `{"kind": "pip", "spec": "name==version", "packages": [...]}` runs `uv pip install` into the panel's own Python; `{"kind": "source", "repo": "...", "commit": "<full commit>", "target": "...", "cmake": [...], "copy_to": "..."}` fetches and builds one commit; `{"kind": "brew", "formula": "owner/tap/name"}` (and `"cask": true`) installs a Homebrew program, which taps it on the way |
+| `install` | how the program gets here. `{"kind": "pip", "spec": "name==version", "packages": [...]}` runs `uv pip install` into the panel's own Python; `{"kind": "source", "repo": "...", "commit": "<full commit>", "target": "...", "cmake": [...], "copy_to": "..."}` fetches and builds one commit; `{"kind": "brew", "tap": "owner/tap", "formula": "owner/tap/name"}` (and `"cask": true`) taps the repository when needed and installs a Homebrew program |
 | `uninstall` | how it leaves. `{"kind": "pip", "packages": [...]}`, `{"kind": "brew", "formula": "..."}` or `{"kind": "folder", "path": "..."}` |
 | `launch` | the command. Placeholders `{binary}`, `{port}`, `{ctx}`, `{model}`, `{prefill}`, `{model_key}`, `{kv_bits}`, `{ngl}` |
 | `health` | the address that answers once the server is up. `{port}` is filled in |
 | `ready` | how to read that answer: `status_ok` (a `status` word), `model_ready` (the MLX server's `model_ready`), `http_ok` (any answer at all) |
 | `note` | the second line of the engine's row: what was installed where |
 | `experimental` | draws a badge, so a person knows the engine is new |
+| `min_macos` | optional minimum system version, for example `15.0`; Install refuses an older Mac before running the recipe |
 | `ctx_choices`, `prefill_choices` | the context lengths and prefill sizes offered in Settings |
 
 A `pip` spec is an exact version from PyPI, `name==version`. When the program exists only as a repository,

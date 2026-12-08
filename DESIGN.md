@@ -145,6 +145,8 @@ always was.
 The window also decides the appearance. A chosen theme overrides the system one, so the page cannot
 read it from a media query: the window answers before the first paint, and the page paints itself in
 that answer. With `system` the two always agree, which is what stops a light page sitting in a dark frame.
+Before the panel is ready, a small frameless splash uses the same Gruvbox colours and the same dot-and-bar
+mark; it follows the system theme and replaces its moving line with a static one when reduced motion is requested.
 
 ## Icon
 
@@ -239,9 +241,9 @@ writes the panel. Nothing in the interface is written per engine: the row, the b
 context list all come from the same record.
 
 A model belongs to the engines that can read its files, not to one of them: a folder of MLX 4-bit weights is offered
-under MLX, under mlx-lm and under Rapid-MLX, and the engine a person picks is what the start request carries. That is
-what makes the panel a hub rather than a launcher: four engines, one set of models on disk, and the choice of server is a
-choice and not a re-download.
+under MLX, under mlx-lm, under Rapid-MLX and under oMLX, and the engine a person picks is what the start request carries.
+That is what makes the panel a hub rather than a launcher: five engines, one set of models on disk, and the choice of
+server is a choice and not a re-download.
 
 The port belongs to the person, not to the product. 8000 is what a registry ships with and what everything else on a
 Mac with a developer setup grabs first, so the port is a setting: it is refused in a sentence that names the reason

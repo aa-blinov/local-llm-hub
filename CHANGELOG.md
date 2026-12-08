@@ -4,6 +4,12 @@ All notable changes. Newest versions first, in the Keep a Changelog format.
 
 ## [Unreleased]
 
+### Added
+
+- oMLX is available as a Homebrew engine for MLX models, with continuous batching, tiered SSD caching and a
+  macOS 15+ requirement. The panel uses oMLX's discovered model ids and its own cache folder.
+- The Electron window shows a local, theme-aware splash while the Python panel starts.
+
 ### Fixed
 
 - A custom engine port now survives registry and user-model reloads. Adding a model or rescanning folders no

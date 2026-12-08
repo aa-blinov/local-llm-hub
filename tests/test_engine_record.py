@@ -139,8 +139,8 @@ def test_malformed_component_ids_are_refused_without_raising():
 def test_install_kinds_in_the_shipped_registry_are_known():
     """Every engine that ships has a recipe this panel can run, and a binary to look for."""
     shipped = load(Path(__file__).resolve().parents[1] / "config" / "registry.json")
-    known_install = {"pip", "source"}
-    known_uninstall = {"pip", "folder"}
+    known_install = {"pip", "source", "brew"}
+    known_uninstall = {"pip", "folder", "brew"}
     assert shipped.engines, "the registry ships no engines"
     for key, eng in shipped.engines.items():
         assert eng.binary, f"{key}: no binary"

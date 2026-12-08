@@ -32,6 +32,8 @@ bash -n scripts/bootstrap.sh
 - `src/llm_hub/app.py` — HTTP API.
 - `src/llm_hub/static/` — interface.
 - `electron/panel-exit.cjs` — whether the end of a panel process is a crash or the exit of a panel that was replaced or stopped on purpose.
+- `electron/process-state.cjs` — whether a backend child is still running, including exits by signal.
+- `electron/splash.cjs`, `electron/splash.html` — the local startup window shown while the Python panel is not ready.
 - `electron/main.cjs` — the macOS window (Electron) around the panel: it starts the panel, waits, shows the page, follows the theme, recovers after a sleep and ties the files below together.
 - `electron/titlebar.cjs` — the hidden title bar and where the traffic lights sit.
 - `electron/window-state.cjs` — the size and place of the window between launches.

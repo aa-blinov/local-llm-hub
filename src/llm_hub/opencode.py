@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 
 from .config import OPENCODE_CONFIG, Registry, sampling_params
+from .engines import make_adapter
 from .jsonc import JSONCError, loads as load_jsonc, upsert_provider
 from .storage import atomic_write_text
 
@@ -29,16 +30,11 @@ def _load() -> dict:
 
 
 def _model_id(reg: Registry, key: str, engine: str | None = None) -> str | None:
-    """The id the engine expects: MLX answers to the model folder, every other server to the key.
-
-    The engine is the one that runs, not the model's own: the same folder can be served by mlx-lm or
-    Rapid-MLX, and those two take the key.
-    """
+    """The model id the selected engine advertises through its OpenAI API."""
     m = reg.models[key]
-    if (engine or m.engine) == "mlx":
-        p = m.resolve()
-        return str(p) if p else None
-    return key
+    if m.resolve() is None:
+        return None
+    return make_adapter(reg.engines[engine or m.engine], reg.port).chat_model_id(m, None)
 
 
 def status_config(reg: Registry) -> dict:

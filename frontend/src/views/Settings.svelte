@@ -164,7 +164,7 @@
         <Select label="Program for the model" class="block" options={engineOptions(c)} value={a.engine} on:change={(e) => setAdvEngine(e.detail.value)} />
         <p class="hint" use:linkHint>{showMlx
           ? 'It runs the model. MLX is faster on Apple Silicon, and has the prefix cache and the compressed memory below.'
-          : 'It runs the model. This program has no prefix cache and no compressed memory, so those four fields are not shown, and the conversation lengths are the ones it offers.'}</p>
+          : 'It runs the model. Cache and compression controls depend on the selected engine.'}</p>
         <Select label="Model" class="block" options={modelsForEngine(c, a.engine)} value={a.model} on:change={(e) => setAdvModel(e.detail.value)} />
         <div class="row-actions">
           <span class="hint fill">{$dlStateMsg || (modelCase && !modelCase.can_download ? 'This model must be placed on disk by hand' : '')}</span>
@@ -177,8 +177,12 @@
           {/if}
         </div>
 
-        <Select label="Conversation length, tokens" class="block" options={ctxChoices.map((v) => ({ value: String(v), label: v.toLocaleString('en-US') + ' tokens' }))} value={a.ctx} on:change={(e) => setAdvCtx(e.detail.value)} />
-        <p class="hint" use:linkHint>How much text the assistant keeps in mind. More means more memory.</p>
+        {#if ctxChoices.length}
+          <Select label="Conversation length, tokens" class="block" options={ctxChoices.map((v) => ({ value: String(v), label: v.toLocaleString('en-US') + ' tokens' }))} value={a.ctx} on:change={(e) => setAdvCtx(e.detail.value)} />
+          <p class="hint" use:linkHint>How much text the assistant keeps in mind. More means more memory.</p>
+        {:else}
+          <p class="hint" use:linkHint>This engine manages conversation length itself.</p>
+        {/if}
         <p class="hint" use:linkHint>{$ctxAdviced}</p>
 
         {#if showMlx}

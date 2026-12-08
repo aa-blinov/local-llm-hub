@@ -18,7 +18,7 @@ A web panel for running language models on a Mac with Apple Silicon. Pick a mode
 
 **Programs and models** - engines and models with one action each, a repository to add by name, and folders to search for models already on the disk.
 
-![Programs and models view: four engines, four models, a repository field and the folders to search](docs/screenshots/components.png)
+![Programs and models view: engine and model lists, a repository field and the folders to search](docs/screenshots/components.png)
 
 ## Installation
 
@@ -44,7 +44,7 @@ The installer creates the environment, installs the packages, builds llama.cpp w
 
 ## What it does
 
-- **Four engines.** MLX (`mlx_vlm.server`) and Apple's `mlx-lm` and `rapid-mlx` for models in MLX format, llama.cpp (`llama-server`, Metal) for GGUF. You choose the engine during installation or in the interface, and one downloaded model can be served by any engine that reads its format.
+- **Five engines.** MLX (`mlx_vlm.server`), Apple's `mlx-lm`, `rapid-mlx` and `oMLX` for models in MLX format, llama.cpp (`llama-server`, Metal) for GGUF. oMLX adds continuous batching and tiered SSD caching and requires macOS 15+. You choose the engine during installation or in the interface, and one downloaded model can be served by any engine that reads its format.
 - **Memory check before start.** The panel estimates the weights, the KV cache and the prefix cache for the chosen conversation length and compares them with available memory. It warns you before the model loads, in plain words, and Start becomes a second action named "Start anyway" so a warning is not a wall.
 - **Long conversations, less memory.** For MLX models the KV cache can be stored in 8-bit or 4-bit (4-bit is the default). Context sizes run from 32k to 256k tokens; the panel shows which of them fit this Mac.
 - **Automatic restart.** If an engine crashes, it restarts by itself, at most three times in ten minutes. Every event is written to a local history.

@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 
 from .config import APC_DIR, HISTORY_PATH, LOG_DIR, Model, Registry, sampling_params
-from .engines import make_adapter
+from .engines import binary_path, make_adapter
 from .procs import kill_group
 
 PAGE = 16384
@@ -150,7 +150,7 @@ class Supervisor:
             if not model.exists:
                 return {"ok": False, "error": "model files not found: download the model first"}
             # The engine is the person's choice, not the model's: the same MLX folder runs on the MLX
-            # server, on mlx-lm and on Rapid-MLX. A model that cannot run there is refused here.
+            # server, on mlx-lm, on Rapid-MLX or on oMLX. A model that cannot run there is refused here.
             wanted = opts.pop("engine", None) or model.engine
             if wanted not in self.reg.engines:
                 return {"ok": False, "error": "unknown engine"}
@@ -159,7 +159,7 @@ class Supervisor:
             engine = self.reg.engines[wanted]
             if self._alive():
                 return {"ok": False, "error": "the engine is already running, stop it first"}
-            if not engine.binary.exists():
+            if not binary_path(engine).exists():
                 return {"ok": False, "error": f"engine binary not found: {engine.binary}"}
             if port_busy(self.reg.port):
                 return {"ok": False, "error": f"port {self.reg.port} is already in use by another process"}

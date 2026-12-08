@@ -77,6 +77,7 @@ def apc_dir() -> Path:
 
 
 APC_DIR = apc_dir()
+OMLX_DIR = CACHE_DIR / "omlx"
 
 
 def _expand(p: str | None, data: Path | None = None, code: Path | None = None) -> Path | None:
@@ -180,6 +181,7 @@ class Engine:
     health: str = ""
     ready: str = "status_ok"
     experimental: bool = False
+    min_macos: str | None = None
 
 
 @dataclass
@@ -272,7 +274,7 @@ def reload_into(reg: "Registry", path: Path = REGISTRY_PATH, user_path: Path = U
 # how it says it is ready. A data folder keeps the registry it was given, so a new version of the
 # panel has to be able to teach that copy about an engine field it has never seen.
 ENGINE_FIELDS = ("label", "binary", "ctx_choices", "prefill_choices", "note", "install", "uninstall",
-                 "launch", "health", "ready", "experimental")
+                 "launch", "health", "ready", "experimental", "min_macos")
 
 
 # The same for a model: which engines can run its files, and the notes and defaults that come with
@@ -293,7 +295,8 @@ def _merge_models(data: dict, shipped: dict) -> None:
 
 # Fields that describe the engine itself: what a person cannot usefully edit, and what a new
 # version has to deliver into a data folder that was created by an older one.
-ENGINE_KNOWLEDGE = ("label", "note", "install", "uninstall", "launch", "health", "ready", "experimental")
+ENGINE_KNOWLEDGE = ("label", "note", "install", "uninstall", "launch", "health", "ready", "experimental",
+                   "min_macos")
 
 
 def _merge_engines(data: dict, shipped_path: Path) -> None:
@@ -336,6 +339,7 @@ def load(path: Path = REGISTRY_PATH, user_path: Path = USER_MODELS_PATH) -> Regi
             note=v.get("note", ""), install=v.get("install") or {}, uninstall=v.get("uninstall") or {},
             launch=list(v.get("launch") or []), health=v.get("health", ""),
             ready=v.get("ready", "status_ok"), experimental=bool(v.get("experimental")),
+            min_macos=v.get("min_macos"),
         )
         for k, v in data["engines"].items()
     }

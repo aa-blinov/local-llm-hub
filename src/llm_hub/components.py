@@ -8,6 +8,7 @@ source build (llama.cpp) or a folder that is simply deleted. Adding an engine is
 so a person gets Install, Remove, the log and the state without a line of Python.
 """
 import json
+import platform
 import re
 import shutil
 import subprocess
@@ -18,6 +19,7 @@ import uuid
 from pathlib import Path
 
 from .config import HOME, LOG_DIR, Registry, _expand
+from .engines import binary_path
 from .maintenance import homebrew
 from .procs import kill_group, kill_recorded_group, process_marker
 from .storage import atomic_write_json
@@ -207,21 +209,8 @@ class Components:
 
     # ---- state ----
     def _installed(self, eng) -> bool:
-        """A binary that exists is an engine that is installed; that is what the launcher runs.
-
-        A pip recipe installs the program into the interpreter that runs the panel, which is not always
-        the `.venv` the registry names: a build with its own interpreter, or `LLM_HUB_PYTHON`, puts the
-        command beside that interpreter. Both places are looked at, so an install that worked is not
-        reported as a failure.
-        """
-        if not eng.binary:
-            return False
-        if eng.binary.exists():
-            return True
-        if (eng.install or {}).get("kind") == "pip":
-            beside_python = Path(sys.executable).parent / eng.binary.name
-            return beside_python.exists()
-        return False
+        """A binary that exists is an engine that is installed; that is what the launcher runs."""
+        return self._installed_static(eng)
 
     def _engine_size(self, eng) -> float | None:
         """Disk used by an engine that keeps its files in a folder of its own."""
@@ -263,11 +252,34 @@ class Components:
         needs_brew = any((e.install or {}).get("kind") == "brew" for e in self.reg.engines.values())
         return {"items": items, "brew": {"missing": needs_brew and homebrew() is None}}
 
+    @staticmethod
+    def _requirement_reason(eng) -> str:
+        if eng.min_macos and sys.platform == "darwin":
+            try:
+                current = tuple(int(part) for part in platform.mac_ver()[0].split(".")[:2])
+                required = tuple(int(part) for part in eng.min_macos.split(".")[:2])
+            except ValueError:
+                return ""
+            if current and current < required:
+                return f"requires macOS {eng.min_macos}+"
+        if not Components._installed_static(eng) and (eng.install or {}).get("kind") == "brew" and homebrew() is None:
+            return "needs Homebrew"
+        return ""
+
+    @staticmethod
+    def _installed_static(eng) -> bool:
+        if not eng.binary:
+            return False
+        if binary_path(eng).exists():
+            return True
+        if (eng.install or {}).get("kind") == "pip":
+            return (Path(sys.executable).parent / eng.binary.name).exists()
+        return False
+
     def _missing_requirement(self, eng) -> str:
         """What this Mac lacks for the recipe, named before a person presses Install."""
-        if not self._installed(eng) and (eng.install or {}).get("kind") == "brew" and homebrew() is None:
-            return " · needs Homebrew"
-        return ""
+        reason = self._requirement_reason(eng)
+        return f" · {reason}" if reason else ""
 
     def _model_note(self, m) -> str:
         if m.origin == "folder":
@@ -308,6 +320,9 @@ class Components:
                 return {"ok": False, "error": "unknown engine"}
             if not eng.install:
                 return {"ok": False, "error": f"{eng.label} has no install recipe in the registry"}
+            reason = self._requirement_reason(eng)
+            if reason:
+                return {"ok": False, "error": f"{eng.label} {reason}."}
             return self.jobs.submit(comp_id, "install", lambda log: self._install_engine(eng, log))
         if kind == "model":
             m = self.reg.models.get(key)
@@ -326,13 +341,14 @@ class Components:
         elif kind == "source":
             self._build_source(spec, log)
         elif kind == "brew":
-            # Homebrew installs a program a pip cannot: a formula of its own tap. A command that
-            # names a tap (jundot/omlx/omlx) taps it on the way, so nothing has to be run by hand.
             if homebrew() is None:
                 raise RuntimeError(
                     f"Homebrew is not installed, so {eng.label} cannot be installed from here. "
                     "Press Install Homebrew at the top of the Programs list, then press Install again")
-            argv = [homebrew() or "brew", "install"] + (["--cask"] if spec.get("cask") else []) + [spec["formula"]]
+            brew = homebrew() or "brew"
+            if spec.get("tap"):
+                _run([brew, "tap", spec["tap"]], log, cwd=HOME)
+            argv = [brew, "install"] + (["--cask"] if spec.get("cask") else []) + [spec["formula"]]
             _run(argv, log, cwd=HOME)
         else:
             raise RuntimeError(f"{eng.label}: the registry names an install kind this panel does not know "
