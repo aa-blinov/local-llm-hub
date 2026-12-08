@@ -315,6 +315,7 @@ class Supervisor:
             # Deliberate: the panel's test chat is a quick check, so the model's reasoning is switched off.
             # Benchmarks ran with the default (reasoning on), so this check is faster but not identical.
             "reasoning_effort": "none",
+            "chat_template_kwargs": {"enable_thinking": False},
         }
         req = urllib.request.Request(f"http://127.0.0.1:{self.reg.port}/v1/chat/completions",
                                      data=json.dumps(body).encode(),

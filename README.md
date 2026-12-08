@@ -73,7 +73,7 @@ CSC_IDENTITY_AUTO_DISCOVERY=false npm run dist:dir   # a quick unpacked build, a
 Layout:
 
 - `src/llm_hub/` — backend: configuration, engines, process supervisor, downloads, memory check, HTTP API.
-- `frontend/` — interface (Svelte 4 on the monos-ui kit). Build it with `cd frontend && npm install && npm run build`; the built page lands in `src/llm_hub/static/app/`.
+- `frontend/` — interface (Svelte 5 on the monos-ui kit). Build it with `cd frontend && npm install && npm run build`; the built page lands in `src/llm_hub/static/app/`.
 - `config/registry.json` — engines, models and presets.
 - `scripts/` — installation, launchd agent, launcher.
 - `electron/` — the macOS window: it starts the panel and shows the page, and adds what a Mac application is expected to have (menu bar, Dock menu, an About panel, a window that remembers where it was). Packaged with electron-builder. It takes the Python from `LLM_HUB_PYTHON`, from the interpreter it used last time, from a bundled `Contents/Resources/python` or from the clone's `.venv`, in that order. A bundle with its own interpreter is not built yet, so a copy in Applications needs a clone on the same Mac: it finds one the first time it is opened from beside it, and remembers the path (in `window/interpreter.txt` of its data folder) from then on.

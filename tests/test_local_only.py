@@ -8,11 +8,21 @@ import pytest
 from llm_hub.app import foreign_request
 
 
-@pytest.mark.parametrize("host", ["127.0.0.1:8765", "localhost:8765", "[::1]:8765", "127.0.0.1"])
+@pytest.mark.parametrize("host", ["127.0.0.1:8765", "localhost:8765", "[::1]:8765"])
 def test_the_panels_own_address_is_allowed(host):
     assert foreign_request(host, None) is None
     assert foreign_request(host, "http://127.0.0.1:8765") is None
     assert foreign_request(host, "http://localhost:8765/panel") is None
+
+
+def test_the_same_default_port_is_allowed():
+    assert foreign_request("127.0.0.1", "http://127.0.0.1") is None
+    assert foreign_request("localhost", "http://localhost") is None
+
+
+def test_an_origin_without_a_port_is_not_the_panel_on_another_port():
+    answer = foreign_request("127.0.0.1:8765", "http://localhost")
+    assert answer and "another program" in answer
 
 
 def test_another_page_is_refused_and_says_what_to_do():

@@ -26,6 +26,7 @@ const {
   boundsOnScreen, readWindowState, writeWindowState,
 } = require('./window-state.cjs');
 const { readInterpreter, writeInterpreter } = require('./interpreter.cjs');
+const { isRunning } = require('./process-state.cjs');
 
 const APP_NAME = 'Local LLM Hub';
 const APP_HOST = '127.0.0.1';
@@ -210,8 +211,8 @@ async function waitForPanel(port) {
   const deadline = Date.now() + READY_TIMEOUT_MS;
   const url = `http://${APP_HOST}:${port}/api/status`;
   while (Date.now() < deadline) {
-    if (backend?.exitCode !== null && backend?.exitCode !== undefined) {
-      throw new Error(`The panel stopped while starting (exit code ${backend.exitCode}).`);
+    if (!isRunning(backend)) {
+      throw new Error(`The panel stopped while starting (${backend?.signalCode || backend?.exitCode || 'unknown'}).`);
     }
     try {
       const response = await fetch(url, { signal: AbortSignal.timeout(2000) });
@@ -404,7 +405,7 @@ async function panelAnswers(timeoutMs = 15000) {
 }
 
 async function stopBackendAndWait() {
-  if (!backend || backend.exitCode !== null) {
+  if (!isRunning(backend)) {
     backend = null;
     return;
   }
@@ -414,7 +415,7 @@ async function stopBackendAndWait() {
     child.once('exit', resolve);
     child.kill('SIGTERM');
     setTimeout(() => {
-      if (child.exitCode === null) child.kill('SIGKILL');
+      if (isRunning(child)) child.kill('SIGKILL');
       resolve();
     }, STOP_TIMEOUT_MS).unref();
   });
@@ -486,12 +487,12 @@ function handlePanelExit(code, signal) {
 // MARK: - lifecycle
 
 function stopBackend() {
-  if (!backend || backend.exitCode !== null) return;
+  if (!isRunning(backend)) return;
   const child = backend;
   child.stoppedOnPurpose = true;
   child.kill('SIGTERM');
   setTimeout(() => {
-    if (child.exitCode === null) child.kill('SIGKILL');
+    if (isRunning(child)) child.kill('SIGKILL');
   }, STOP_TIMEOUT_MS).unref();
 }
 
@@ -560,7 +561,7 @@ if (!app.requestSingleInstanceLock()) {
       focusWindow();
       return;
     }
-    if (backendPort !== null && backend?.exitCode == null) showPanel(backendPort);
+    if (backendPort !== null && isRunning(backend)) showPanel(backendPort);
   });
 
   app.on('window-all-closed', () => app.quit());

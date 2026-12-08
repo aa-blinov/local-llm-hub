@@ -13,7 +13,7 @@ from pathlib import Path
 REGISTRY = Path(__file__).resolve().parent.parent / "config" / "registry.json"
 ENGINES = json.loads(REGISTRY.read_text(encoding="utf-8"))["engines"]
 
-NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*(\[[A-Za-z0-9,._ -]+\])?([<>=!~]=?.+)?$")
+PINNED = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*==[^\s]+$")
 COMMIT = re.compile(r"^git\+[^\s@]+@[0-9a-f]{40}$")
 
 
@@ -24,10 +24,17 @@ def pip_recipes():
             yield key, install
 
 
-def test_a_pip_spec_is_a_package_or_a_pinned_commit():
+def test_a_pip_spec_is_an_exact_version_or_a_pinned_commit():
     for key, install in pip_recipes():
         spec = install.get("spec") or ""
-        assert NAME.match(spec) or COMMIT.match(spec), f"{key}: {spec} is neither a package nor a commit"
+        assert PINNED.match(spec) or COMMIT.match(spec), f"{key}: {spec} is not pinned"
+
+
+def test_every_source_recipe_is_pinned_to_a_full_commit():
+    for key, engine in ENGINES.items():
+        install = engine.get("install") or {}
+        if install.get("kind") == "source":
+            assert re.fullmatch(r"[0-9a-f]{40}", install.get("commit", "")), key
 
 
 def test_removing_an_engine_takes_only_what_it_installed():

@@ -59,6 +59,21 @@ def test_scan_finds_mlx_and_gguf_models(tmp_path):
     assert gguf_item["mmproj"] is not None  # the vision projector next to the model is found
 
 
+def test_scan_groups_gguf_shards_into_one_model(tmp_path):
+    folder = tmp_path / "gguf"
+    folder.mkdir()
+    for name in ("Demo-Q4-00001-of-00003.gguf", "Demo-Q4-00002-of-00003.gguf",
+                 "Demo-Q4-00003-of-00003.gguf", "mmproj-Demo.gguf"):
+        (folder / name).write_bytes(b"")
+
+    found = scan([str(folder)])
+
+    assert len(found) == 1
+    assert found[0]["path"].endswith("Demo-Q4-00001-of-00003.gguf")
+    assert found[0]["label"] == "Demo-Q4 (GGUF)"
+    assert found[0]["mmproj"].endswith("mmproj-Demo.gguf")
+
+
 def test_matches_repo_both_layouts():
     assert matches_repo("/x/models--ornith-ai--Demo/snapshots/abc", "ornith-ai/Demo")
     assert matches_repo("/x/lmstudio-community/Inkling-GGUF/model.gguf", "lmstudio-community/Inkling-GGUF")
@@ -73,6 +88,16 @@ def test_settings_store_token_with_private_permissions(tmp_path, monkeypatch):
     assert saved["start_view"] == "simple"  # an unknown view is replaced by a safe default
     assert settings.hf_token() == "hf_test"
     assert (tmp_path / "settings.json").stat().st_mode & 0o777 == 0o600
+
+
+def test_public_settings_mask_the_token(tmp_path, monkeypatch):
+    from llm_hub import settings
+
+    monkeypatch.setattr(settings, "SETTINGS_PATH", tmp_path / "settings.json")
+    settings.save({"hf_token": "hf_secret"})
+    public = settings.public(settings.load())
+    assert public["hf_token"] == "••••"
+    assert settings.hf_token() == "hf_secret"
 
 
 def test_autostart_is_not_stored_in_settings(tmp_path, monkeypatch):

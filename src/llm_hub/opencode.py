@@ -5,23 +5,27 @@ A backup opencode.jsonc.bak-<time> is made before writing.
 """
 import json
 import shutil
+import stat
 import time
 from pathlib import Path
 
 from .config import OPENCODE_CONFIG, Registry, sampling_params
-from .engines import make_adapter
+from .jsonc import JSONCError, loads as load_jsonc, upsert_provider
+from .storage import atomic_write_text
 
 PROVIDER = "local-hub"
 
 
-def _load() -> dict:
+def _read() -> tuple[str, dict]:
     if not OPENCODE_CONFIG.exists():
-        return {"$schema": "https://opencode.ai/config.json"}
+        cfg = {"$schema": "https://opencode.ai/config.json"}
+        return json.dumps(cfg, indent=2) + "\n", cfg
     text = OPENCODE_CONFIG.read_text(encoding="utf-8")
-    try:
-        return json.loads(text)
-    except json.JSONDecodeError as e:
-        raise ValueError(f"the opencode config is not valid JSON (does it contain comments?): {e}")
+    return text, load_jsonc(text)
+
+
+def _load() -> dict:
+    return _read()[1]
 
 
 def _model_id(reg: Registry, key: str, engine: str | None = None) -> str | None:
@@ -57,7 +61,7 @@ OUTPUT_TOKENS = 32768
 
 def sync_config(reg: Registry, sup, requested_ctx: int | None = None) -> dict:
     try:
-        cfg = _load()
+        text, _cfg = _read()
     except ValueError as e:
         return {"ok": False, "error": str(e)}
     # The context the user picked on the page wins; the running engine is only used when nothing was sent.
@@ -88,12 +92,18 @@ def sync_config(reg: Registry, sup, requested_ctx: int | None = None) -> dict:
         "options": {"baseURL": f"http://127.0.0.1:{reg.port}/v1", "apiKey": "local"},
         "models": models,
     }
-    cfg.setdefault("provider", {})[PROVIDER] = block
+    try:
+        updated = upsert_provider(text, PROVIDER, block)
+    except JSONCError as e:
+        return {"ok": False, "error": str(e)}
     OPENCODE_CONFIG.parent.mkdir(parents=True, exist_ok=True)
     if OPENCODE_CONFIG.exists():
-        backup = OPENCODE_CONFIG.with_name(f"{OPENCODE_CONFIG.name}.bak-{time.strftime('%Y%m%d-%H%M%S')}")
+        backup = OPENCODE_CONFIG.with_name(f"{OPENCODE_CONFIG.name}.bak-{time.time_ns()}")
         shutil.copy2(OPENCODE_CONFIG, backup)
-    OPENCODE_CONFIG.write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        mode = stat.S_IMODE(OPENCODE_CONFIG.stat().st_mode)
+    else:
+        mode = 0o644
+    atomic_write_text(OPENCODE_CONFIG, updated, mode)
     note = None
     if running_ctx and int(running_ctx) != ctx:
         note = f"The running model was started with {int(running_ctx):,} tokens. Start it with {ctx:,} tokens, or opencode requests will be too long."

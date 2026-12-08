@@ -80,7 +80,8 @@ uv pip install --python .venv/bin/python -e .
 
 if [[ $NEED_MLX -eq 1 ]]; then
   say "MLX (mlx-vlm)"
-  uv pip install --python .venv/bin/python mlx-vlm
+  MLX_SPEC="$(.venv/bin/python -c 'import json; print(json.load(open("config/registry.json"))["engines"]["mlx"]["install"]["spec"])')"
+  uv pip install --python .venv/bin/python "$MLX_SPEC"
   echo "mlx_vlm.server: $(test -x .venv/bin/mlx_vlm.server && echo OK || echo missing)"
 else
   echo "MLX skipped (selected $ENGINE)"
@@ -92,11 +93,13 @@ if [[ $NEED_LLAMA -eq 1 ]]; then
   if [[ $BUILD_LLAMA -eq 1 || ! -x "$LLAMA_BIN" ]]; then
     command -v cmake >/dev/null 2>&1 || brew install cmake
     SRC="cache/llama.cpp-src"
+    LLAMA_COMMIT="$(.venv/bin/python -c 'import json; print(json.load(open("config/registry.json"))["engines"]["llamacpp"]["install"]["commit"])')"
     if [[ ! -d "$SRC/.git" ]]; then
-      git clone --depth 1 https://github.com/ggml-org/llama.cpp.git "$SRC"
-    else
-      git -C "$SRC" pull --ff-only || true
+      git init "$SRC"
+      git -C "$SRC" remote add origin https://github.com/ggml-org/llama.cpp.git
     fi
+    git -C "$SRC" fetch --depth 1 origin "$LLAMA_COMMIT"
+    git -C "$SRC" checkout --detach FETCH_HEAD
     cmake -S "$SRC" -B "$SRC/build" -DCMAKE_BUILD_TYPE=Release -DGGML_METAL=ON -DLLAMA_CURL=OFF
     cmake --build "$SRC/build" --config Release -j "$(sysctl -n hw.ncpu)" --target llama-server
     mkdir -p engines/llama.cpp/bin

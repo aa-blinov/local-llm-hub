@@ -101,6 +101,13 @@ def test_ready_still_reads_a_status_answer(monkeypatch):
     assert make_adapter(engine(ready="http_ok"), 8100).ready() == (True, None)
 
 
+def test_rapid_mlx_uses_its_strict_readiness_endpoint():
+    shipped = load(Path(__file__).resolve().parents[1] / "config" / "registry.json")
+    rapid = shipped.engines["rapid-mlx"]
+    assert rapid.health.endswith("/health/ready")
+    assert rapid.ready == "http_ok"
+
+
 def test_an_engine_without_a_recipe_says_so_in_plain_words(tmp_path):
     """A record that names a binary but no recipe answers with a sentence, not a crash."""
     reg = load(registry_path(tmp_path))
@@ -119,6 +126,14 @@ def registry_path(tmp_path) -> Path:
         "models": {}, "model_dirs": [],
     }), encoding="utf-8")
     return path
+
+
+def test_malformed_component_ids_are_refused_without_raising():
+    from llm_hub.components import Components
+
+    comps = Components(None, None, None)
+    assert comps.install("malformed") == {"ok": False, "error": "unknown component"}
+    assert comps.uninstall("malformed") == {"ok": False, "error": "unknown component"}
 
 
 def test_install_kinds_in_the_shipped_registry_are_known():

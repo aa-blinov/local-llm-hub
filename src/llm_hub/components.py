@@ -8,6 +8,7 @@ source build (llama.cpp) or a folder that is simply deleted. Adding an engine is
 so a person gets Install, Remove, the log and the state without a line of Python.
 """
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -18,7 +19,8 @@ from pathlib import Path
 
 from .config import HOME, LOG_DIR, Registry, _expand
 from .maintenance import homebrew
-from .procs import kill_group
+from .procs import kill_group, kill_recorded_group, process_marker
+from .storage import atomic_write_json
 
 # The interpreter that runs the panel installs the engine into itself: .venv/bin/python from a
 # clone, the bundled interpreter inside an application bundle. Never a hard-coded folder.
@@ -38,6 +40,35 @@ class Jobs:
         self._jobs: dict[str, dict] = {}
         self._lock = threading.Lock()
         JOBS_DIR.mkdir(parents=True, exist_ok=True)
+        self._recover()
+
+    @staticmethod
+    def _state_path(job_id: str) -> Path:
+        return JOBS_DIR / f"{job_id}.json"
+
+    def _save(self, job: dict) -> None:
+        data = {k: v for k, v in job.items() if k != "proc"}
+        proc = job.get("proc")
+        if proc is not None and proc.poll() is None:
+            data["pid"] = proc.pid
+            data["marker"] = process_marker(proc.pid)
+        atomic_write_json(self._state_path(job["id"]), data)
+
+    def _recover(self) -> None:
+        for path in JOBS_DIR.glob("*.json"):
+            try:
+                job = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if job.get("state") == "running":
+                killed = kill_recorded_group(job.get("pid"), job.get("marker", ""))
+                job["state"] = "cancelled" if killed else "error"
+                job["error"] = ("The panel restarted, so the operation was stopped."
+                                if killed else "The panel restarted before the operation finished.")
+                atomic_write_json(path, job)
+            if job.get("id"):
+                self._jobs[job["id"]] = job
+        self._jobs = dict(sorted(self._jobs.items(), key=lambda item: item[1].get("started_at", 0)))
 
     def submit(self, comp_id: str, action: str, fn) -> dict:
         with self._lock:
@@ -47,13 +78,16 @@ class Jobs:
             job_id = uuid.uuid4().hex[:10]
             log_path = JOBS_DIR / f"{job_id}.log"
             job = {"id": job_id, "comp": comp_id, "action": action, "state": "running",
-                   "log": str(log_path), "started": time.strftime("%H:%M:%S"), "error": None}
+                   "log": str(log_path), "started": time.strftime("%H:%M:%S"),
+                   "started_at": time.time(), "error": None}
             self._jobs[job_id] = job
+            self._save(job)
         threading.Thread(target=self._run, args=(job, fn), daemon=True).start()
         return {"ok": True, "job": job_id}
 
     def _run(self, job: dict, fn):
         _CURRENT.job = job
+        _CURRENT.owner = self
         with open(job["log"], "w", encoding="utf-8") as f:
             def log(line: str):
                 f.write(line.rstrip() + "\n")
@@ -73,6 +107,9 @@ class Jobs:
                     log(f"== error: {e}")
             finally:
                 _CURRENT.job = None
+                _CURRENT.owner = None
+                job.pop("proc", None)
+                self._save(job)
 
     def cancel(self, job_id: str) -> dict:
         """Stop a running install or uninstall. Its log says it was cancelled."""
@@ -83,11 +120,23 @@ class Jobs:
         proc = job.get("proc")
         if proc is not None and proc.poll() is None:
             kill_group(proc)
+        self._save(job)
         return {"ok": True}
+
+    def close(self) -> None:
+        """Stop work before the panel exits; a hard restart is handled by _recover."""
+        for job in self._jobs.values():
+            if job["state"] != "running":
+                continue
+            job["state"] = "cancelled"
+            proc = job.get("proc")
+            if proc is not None and proc.poll() is None:
+                kill_group(proc)
+            self._save(job)
 
     def latest(self, comp_id: str) -> dict | None:
         jobs = [j for j in self._jobs.values() if j["comp"] == comp_id]
-        return jobs[-1] if jobs else None
+        return max(jobs, key=lambda j: j.get("started_at", 0)) if jobs else None
 
     def get(self, job_id: str) -> dict | None:
         return self._jobs.get(job_id)
@@ -112,6 +161,7 @@ def _run(cmd: list[str], log, cwd: Path | None = None):
                             start_new_session=True)  # own process group, so cancel stops the whole build
     if job is not None:
         job["proc"] = proc
+        getattr(_CURRENT, "owner")._save(job)
         if job.get("state") == "cancelled":
             kill_group(proc)  # cancelled in the moment between the check above and this line
     for line in proc.stdout:
@@ -249,6 +299,8 @@ class Components:
 
     # ---- install ----
     def install(self, comp_id: str) -> dict:
+        if not isinstance(comp_id, str) or ":" not in comp_id:
+            return {"ok": False, "error": "unknown component"}
         kind, key = comp_id.split(":", 1)
         if kind == "engine":
             eng = self.reg.engines.get(key)
@@ -293,13 +345,17 @@ class Components:
         return _expand(spec.get("workdir") or f"./cache/{spec['name']}-src")
 
     def _build_source(self, spec, log):
-        """Clone, build and copy: the source recipe of an engine that is compiled on this Mac."""
+        """Fetch one pinned commit, then build and copy it."""
+        commit = spec.get("commit") or ""
+        if not re.fullmatch(r"[0-9a-f]{40}", commit):
+            raise RuntimeError(f"{spec.get('name', 'source engine')}: the recipe needs a full commit hash")
         src = self._source_folder(spec)
         src.parent.mkdir(parents=True, exist_ok=True)
         if not (src / ".git").exists():
-            _run(["git", "clone", "--depth", "1", spec["repo"], str(src)], log)
-        else:
-            _run(["git", "-C", str(src), "pull", "--ff-only"], log)
+            _run(["git", "init", str(src)], log)
+            _run(["git", "-C", str(src), "remote", "add", "origin", spec["repo"]], log)
+        _run(["git", "-C", str(src), "fetch", "--depth", "1", "origin", commit], log)
+        _run(["git", "-C", str(src), "checkout", "--detach", "FETCH_HEAD"], log)
         ncpu = subprocess.run(["sysctl", "-n", "hw.ncpu"], capture_output=True, text=True).stdout.strip() or "4"
         build = src / "build"
         _run(["cmake", "-S", str(src), "-B", str(build), *spec.get("cmake", [])], log)
@@ -318,6 +374,8 @@ class Components:
 
     # ---- remove ----
     def uninstall(self, comp_id: str) -> dict:
+        if not isinstance(comp_id, str) or ":" not in comp_id:
+            return {"ok": False, "error": "unknown component"}
         kind, key = comp_id.split(":", 1)
         if kind == "engine":
             st = self.sup.status()

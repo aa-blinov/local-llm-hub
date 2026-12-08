@@ -258,10 +258,14 @@ def registry_stamp(path: Path = REGISTRY_PATH, user_path: Path = USER_MODELS_PAT
     return tuple(Path(p).stat().st_mtime_ns if Path(p).exists() else 0 for p in (path, user_path))
 
 
-def reload_into(reg: "Registry", path: Path = REGISTRY_PATH, user_path: Path = USER_MODELS_PATH) -> None:
-    """Re-read the registry files into the existing Registry object, so every holder of it sees the change."""
+def reload_into(reg: "Registry", path: Path = REGISTRY_PATH, user_path: Path = USER_MODELS_PATH,
+                preserve: tuple[str, ...] = ()) -> None:
+    """Re-read the registry while keeping runtime choices that do not live in the file."""
+    kept = {name: getattr(reg, name) for name in preserve}
     fresh = load(path, user_path)
     vars(reg).update(vars(fresh))
+    for name, value in kept.items():
+        setattr(reg, name, value)
 
 
 # The fields of an engine that are knowledge, not a person's choice: how it installs, how it starts,

@@ -188,15 +188,17 @@ def _host_of(header: str | None) -> str:
     return value.rsplit(":", 1)[0]
 
 
-def _port_of(header: str | None) -> str | None:
-    """The port written in a Host or Origin header, or None when it names no port."""
+def _port_of(header: str | None) -> str:
+    """The effective port: the explicit one, or the scheme's default port."""
     value = (header or "").strip()
+    scheme = value.split("//", 1)[0].lower() if "://" in value else "http"
+    default = "443" if scheme == "https" else "80"
     tail = value.split("//")[-1].split("/", 1)[0]  # drop the path and the query
     if "]" in tail:  # [::1]:8765
         tail = tail.split("]", 1)[1]
     if ":" in tail:
-        return tail.rsplit(":", 1)[1] or None
-    return None
+        return tail.rsplit(":", 1)[1] or default
+    return default
 
 
 def foreign_request(host: str | None, origin: str | None) -> str | None:
@@ -217,7 +219,7 @@ def foreign_request(host: str | None, origin: str | None) -> str | None:
             return ("This request came from another page, not from the panel. Open the panel from this Mac "
                     "and use its buttons.")
         here, there = _port_of(host), _port_of(origin)
-        if there and here and there != here:
+        if there != here:
             return ("This request came from another program on this Mac, not from the panel. Open the "
                     "panel's own address and use its buttons.")
     return None
@@ -237,7 +239,7 @@ def create_app() -> FastAPI:
         """Pick up edits to registry.json or user_models.json without restarting the panel."""
         current = registry_stamp()
         if current != stamp["value"]:
-            reload_into(reg)
+            reload_into(reg, preserve=("port",))
             stamp["value"] = current
     dl = DownloadManager()
     comps = Components(reg, sup, dl)
@@ -256,8 +258,12 @@ def create_app() -> FastAPI:
             if d.get("model") in reg.models:
                 opts, _note = check_launch(d["model"], {})
                 sup.start(d["model"], opts)
-        yield
-        sup.stop()
+        try:
+            yield
+        finally:
+            dl.close()
+            comps.jobs.close()
+            sup.stop()
 
     app = FastAPI(title="Local LLM Hub", lifespan=lifespan)
 
@@ -479,7 +485,7 @@ def create_app() -> FastAPI:
         # starts; the panel answers that instead of looking at a launchd agent nobody will load.
         data["in_window"] = bool(os.environ.get("LLM_HUB_PARENT_PID"))
         data["autostart"] = (not data["in_window"]) and any(agents.glob("*llm-hub*.plist"))
-        data["hf_token"] = "••••" if data.get("hf_token") else ""  # never expose the token
+        data = st.public(data)  # never expose the token
         data["hf_cache_root"] = _home_short(st.hf_cache_root())
         data["default_hf_cache"] = _home_short(st.DEFAULT_HF_HUB)
         return data
@@ -528,7 +534,7 @@ def create_app() -> FastAPI:
                 # disable without restarting the hub: remove the file, the agent is unloaded at the next login
                 if plist.exists():
                     plist.unlink()
-        return {"ok": True, "settings": saved}
+        return {"ok": True, "settings": st.public(saved)}
 
     @app.post("/api/chat")
     def chat(body: ChatBody):

@@ -7,6 +7,7 @@ Folders are walked no deeper than MAX_DEPTH; hidden directories and .venv are sk
 """
 import hashlib
 import os
+import re
 from pathlib import Path
 
 MAX_DEPTH = 6
@@ -39,16 +40,24 @@ def scan(dirs: list[str]) -> list[dict]:
                                   "label": f"{p.name} (MLX)", "from": str(root)})
                 dirnames[:] = []  # do not search inside a model
                 continue
+            shards: dict[str, tuple[int, str]] = {}
             for n in filenames:
-                if n.endswith(".gguf") and not n.lower().startswith("mmproj"):
-                    f = p / n
-                    if str(f) in seen:
-                        continue
-                    seen.add(str(f))
-                    mm = next((p / x for x in filenames if x.lower().startswith("mmproj") and x.endswith(".gguf")), None)
-                    found.append({"key": _key(f), "engine": "llamacpp", "path": str(f),
-                                  "mmproj": str(mm) if mm else None,
-                                  "label": f"{f.stem} (GGUF)", "from": str(root)})
+                if not n.endswith(".gguf") or n.lower().startswith("mmproj"):
+                    continue
+                match = re.fullmatch(r"(.+)-(\d{5})-of-(\d{5})\.gguf", n, re.IGNORECASE)
+                base = match.group(1) if match else n[:-5]
+                order = (int(match.group(2)), n) if match else (0, n)
+                if base not in shards or order < shards[base]:
+                    shards[base] = order
+            mm = next((p / x for x in filenames if x.lower().startswith("mmproj") and x.endswith(".gguf")), None)
+            for base, (_number, name) in shards.items():
+                f = p / name
+                if str(f) in seen:
+                    continue
+                seen.add(str(f))
+                found.append({"key": _key(f), "engine": "llamacpp", "path": str(f),
+                              "mmproj": str(mm) if mm else None,
+                              "label": f"{base} (GGUF)", "from": str(root)})
     return found
 
 

@@ -2,6 +2,26 @@
 
 All notable changes. Newest versions first, in the Keep a Changelog format.
 
+## [Unreleased]
+
+### Fixed
+
+- A custom engine port now survives registry and user-model reloads. Adding a model or rescanning folders no
+  longer points the panel back at the registry's default port.
+- The localhost check compares effective ports, so a page on the default web port cannot press the panel's buttons.
+- Install and download jobs are persisted and reconciled after a restart; a recorded process group is stopped only
+  when its process identity still matches.
+- GGUF shards are offered as one model, using the first shard as the entry point.
+- opencode accepts JSONC, preserves comments outside `provider.local-hub`, makes a unique backup and writes atomically.
+- Settings responses mask the Hugging Face token, and the settings file is created with private permissions from
+  the first write.
+- Electron recognises a backend that ended by signal instead of waiting for an exit code that never arrives.
+
+### Changed
+
+- Engine recipes are pinned: PyPI packages use exact versions and source builds fetch a full commit hash.
+- The interface toolchain is Svelte 5 with Vite 8; the production build and dependency audit are clean.
+
 ## [1.0.4] - 2026-11-30
 
 ### Changed

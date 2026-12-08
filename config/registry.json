@@ -16,7 +16,7 @@
       "binary": "./.venv/bin/mlx_vlm.server",
       "install": {
         "kind": "pip",
-        "spec": "mlx-vlm"
+        "spec": "mlx-vlm==0.8.4"
       },
       "uninstall": {
         "kind": "pip",
@@ -50,6 +50,7 @@
         "kind": "source",
         "name": "llama.cpp",
         "repo": "https://github.com/ggml-org/llama.cpp.git",
+        "commit": "4663f9ca8a97c525ba3d248711fa2b52050920ec",
         "target": "llama-server",
         "cmake": [
           "-DCMAKE_BUILD_TYPE=Release",
@@ -77,7 +78,7 @@
       "binary": "./.venv/bin/mlx_lm.server",
       "install": {
         "kind": "pip",
-        "spec": "mlx-lm"
+        "spec": "mlx-lm==0.32.2"
       },
       "uninstall": {
         "kind": "pip",
@@ -110,7 +111,7 @@
       "binary": "./.venv/bin/rapid-mlx",
       "install": {
         "kind": "pip",
-        "spec": "rapid-mlx"
+        "spec": "rapid-mlx==1.1.5"
       },
       "uninstall": {
         "kind": "pip",
@@ -134,8 +135,8 @@
           ]
         }
       ],
-      "health": "http://127.0.0.1:{port}/health",
-      "ready": "status_ok",
+      "health": "http://127.0.0.1:{port}/health/ready",
+      "ready": "http_ok",
       "note": "Tool calling for coding agents, OpenAI and Anthropic API, prompt cache",
       "ctx_choices": [
         8192,

@@ -17,7 +17,7 @@ colors:
 
 ## Source
 
-The panel is a Svelte 4 application built on the [monos-ui](https://github.com/aa-blinov/monos-ui) 3.3.1 kit (commit `57a006e`).
+The panel is a Svelte 5 application built on the [monos-ui](https://github.com/aa-blinov/monos-ui) 3.4.0 kit (commit `b6f9908`).
 Build it with `cd frontend && npm install && npm run build`; the built page lands in `src/llm_hub/static/app/`.
 The kit is vendored in `frontend/vendor/monos-ui/`; its tokens and themes apply through `data-mode` on the root element.
 

@@ -3,6 +3,7 @@
 snapshot_download resumes unfinished files (*.incomplete) on a repeated run.
 Progress is the size of the finished blobs in the cache relative to the repository size from the API.
 """
+import hashlib
 import json
 import os
 import subprocess
@@ -12,8 +13,9 @@ import time
 import urllib.request
 from pathlib import Path
 
-from .config import Model
-from .procs import kill_group
+from .config import CACHE_DIR, Model
+from .procs import kill_group, kill_recorded_group, process_marker
+from .storage import atomic_write_json
 
 
 def _hf_cache_root() -> Path:
@@ -75,6 +77,38 @@ class DownloadManager:
     def __init__(self):
         self._jobs: dict[str, dict] = {}
         self._lock = threading.Lock()
+        self._dir = CACHE_DIR / "downloads"
+        self._dir.mkdir(parents=True, exist_ok=True)
+        self._recover()
+
+    def _state_path(self, key: str) -> Path:
+        name = hashlib.sha1(key.encode()).hexdigest()
+        return self._dir / f"{name}.json"
+
+    def _save(self, key: str, job: dict) -> None:
+        data = {k: v for k, v in job.items() if k != "proc"}
+        proc = job.get("proc")
+        if proc is not None and proc.poll() is None:
+            data["pid"] = proc.pid
+            data["marker"] = process_marker(proc.pid)
+        atomic_write_json(self._state_path(key), data)
+
+    def _recover(self) -> None:
+        for path in self._dir.glob("*.json"):
+            try:
+                job = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            key = job.get("key")
+            if not key:
+                continue
+            if job.get("state") == "running":
+                killed = kill_recorded_group(job.get("pid"), job.get("marker", ""))
+                job["state"] = "cancelled" if killed else "error"
+                job["error"] = ("The panel restarted, so the download was stopped."
+                                if killed else "The panel restarted before the download finished.")
+                atomic_write_json(path, job)
+            self._jobs[key] = job
 
     def start(self, model: Model) -> dict:
         if not model.repo:
@@ -83,9 +117,10 @@ class DownloadManager:
             job = self._jobs.get(model.key)
             if job and job["state"] == "running":
                 return {"ok": False, "error": "the download is already running"}
-            job = {"state": "running", "repo": model.repo, "error": None,
+            job = {"key": model.key, "state": "running", "repo": model.repo, "error": None,
                    "total_bytes": None, "started": time.time()}
             self._jobs[model.key] = job
+            self._save(model.key, job)
         threading.Thread(target=self._run, args=(model.key, model.repo, job), daemon=True).start()
         return {"ok": True}
 
@@ -93,6 +128,7 @@ class DownloadManager:
         from .settings import hf_cache_root, hf_token
         try:
             job["total_bytes"] = repo_size_bytes(repo)
+            self._save(key, job)
             if job["state"] == "cancelled":
                 return  # cancelled while the size was being read: no worker is started at all
             env = dict(os.environ)
@@ -100,10 +136,11 @@ class DownloadManager:
             if token:
                 env["HF_TOKEN"] = token
             proc = subprocess.Popen(
-                [sys.executable, "-m", "llm_hub.download_worker", repo, str(hf_cache_root())],
+                [sys.executable, "-m", "llm_hub.download_worker", repo, str(hf_cache_root()), str(os.getpid())],
                 env=env, stderr=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True,
                 start_new_session=True)  # own process group, so cancel can stop it and its children
             job["proc"] = proc
+            self._save(key, job)
             if job["state"] == "cancelled":
                 kill_group(proc)  # cancelled a moment before the process existed
             _, err = proc.communicate()
@@ -115,10 +152,12 @@ class DownloadManager:
                 job["state"] = "error"
                 job["error"] = friendly_download_error(RuntimeError((err or "").strip()[-400:]), repo)
         except Exception as e:
-            job["state"] = "error"
-            job["error"] = friendly_download_error(e, repo)
+            if job["state"] != "cancelled":
+                job["state"] = "error"
+                job["error"] = friendly_download_error(e, repo)
         finally:
             job.pop("proc", None)
+            self._save(key, job)
 
     def cancel(self, key: str) -> dict:
         """Stop a running download. Files already downloaded stay, so a later download resumes."""
@@ -129,7 +168,18 @@ class DownloadManager:
             job["state"] = "cancelled"
             proc = job.get("proc")
         kill_group(proc)
+        self._save(key, job)
         return {"ok": True}
+
+    def close(self) -> None:
+        for key, job in self._jobs.items():
+            if job["state"] != "running":
+                continue
+            job["state"] = "cancelled"
+            proc = job.get("proc")
+            if proc is not None and proc.poll() is None:
+                kill_group(proc)
+            self._save(key, job)
 
     def status(self, model: Model) -> dict:
         job = self._jobs.get(model.key)

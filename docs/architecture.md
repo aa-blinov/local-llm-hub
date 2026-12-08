@@ -17,13 +17,15 @@ actions ask macOS for one.
 
 `supervisor.py` keeps one engine process. It knows which model is running, checks readiness through `/health`, and restarts the engine after a failure. Every event (start, stop, failure, request) is written to `logs/history.jsonl`. Its status carries the uptime of the process and the figures of the last answer, and the test chat records them, so a slow engine is visible without opening the log.
 
-`engines.py` builds the launch command for each engine. To add an engine, you need a new adapter class and an entry in the registry.
+`engines.py` builds the launch command for each engine. A new engine is usually an entry in the registry; an adapter class is needed only when a record cannot describe its launch or readiness check.
 
 ## Downloads and components
 
 `downloads.py` downloads models in the background through `huggingface_hub`. Progress is calculated from the size of the blob files relative to the repository size. After an interruption, the download continues.
 
 `components.py` installs and removes engines and models. Operations run as background jobs, and each one writes its own log.
+Job and download state is persisted: a clean shutdown stops the work, and after a hard restart the next panel stops a
+recorded process group only when its process identity still matches.
 An engine is a record in `config/registry.json`: the install recipe (`pip` or a `source` build), the removal recipe, the
 command that starts it, the address that says it is ready, and the note the list shows. `engines.py` builds the command
 from that record unless the engine has its own adapter. See [`adding-an-engine.md`](adding-an-engine.md).
@@ -49,13 +51,13 @@ request. Paths that are missing or already in the list are reported while the ot
 
 ## Interface
 
-A Svelte 4 application built on the monos-ui kit. Build it with `cd frontend && npm install && npm run build`; the built page and its assets land in `static/app/`, which the panel serves at `/`. The styles come from the kit (tokens, themes, fonts); the fonts are bundled into `static/app/assets/`, so the page loads nothing from a remote host. Data is refreshed by polling the API; all network calls live in `frontend/src/api.js`.
+A Svelte 5 application built on the monos-ui kit. Build it with `cd frontend && npm install && npm run build`; the built page and its assets land in `static/app/`, which the panel serves at `/`. The styles come from the kit (tokens, themes, fonts); the fonts are bundled into `static/app/assets/`, so the page loads nothing from a remote host. Data is refreshed by polling the API; all network calls live in `frontend/src/api.js`.
 
 ## External data
 
 Two folders matter. `ROOT` holds the code and the files that ship with it; `HOME` holds everything the panel writes. They are the same folder for a clone. `LLM_HUB_HOME` moves the second one, which is what the application window uses: the code sits in a read-only bundle, the data goes to `~/Library/Application Support/Local LLM Hub`.
 
-Settings are kept in `config/settings.json` (with the token, permissions 600). Logs go to `logs/`. Models are cached in the default Hugging Face folder or in the folder chosen by the user. The registry is copied once into the data folder, so later runs keep the user's edits; `LLM_HUB_REGISTRY` overrides the whole question.
+Settings are kept in `config/settings.json` (with the token, permissions 600). Logs go to `logs/`. Models are cached in the default Hugging Face folder or in the folder chosen by the user. The registry is copied once into the data folder, so later runs keep the user's edits; `LLM_HUB_REGISTRY` overrides the whole question. The opencode file is read as JSONC; sync replaces only `provider.local-hub`, preserves comments elsewhere and writes through an atomic replacement.
 
 The engine keeps its prefix cache in `cache/apc/` inside the data folder (`LLM_HUB_HOME`, the clone by default). `LLM_HUB_APC_DIR` moves it, and one answer is used everywhere: the engine environment, the disk figure in Status and the Clear cache button all read the same folder, so the panel cannot report a size for a folder the engine is not writing to.
 

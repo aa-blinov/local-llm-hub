@@ -16,6 +16,7 @@ import os
 from pathlib import Path
 
 from .config import HOME
+from .storage import atomic_write_json
 
 SETTINGS_PATH = HOME / "config" / "settings.json"
 DEFAULT_HF_HUB = Path(os.environ.get("HF_HOME", Path.home() / ".cache" / "huggingface")) / "hub"
@@ -57,12 +58,15 @@ def save(changes: dict) -> dict:
         data["engine_port"] = 8000
     if not 1024 <= data["engine_port"] <= 65535:
         data["engine_port"] = 8000
-    SETTINGS_PATH.parent.mkdir(parents=True, exist_ok=True)
-    tmp = SETTINGS_PATH.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    os.chmod(tmp, 0o600)  # the file may contain the token
-    tmp.replace(SETTINGS_PATH)
+    atomic_write_json(SETTINGS_PATH, data, 0o600)  # the file may contain the token
     return data
+
+
+def public(data: dict) -> dict:
+    """The settings shape safe to send to the page."""
+    out = dict(data)
+    out["hf_token"] = "••••" if out.get("hf_token") else ""
+    return out
 
 
 def hf_cache_root() -> Path:

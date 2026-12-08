@@ -32,12 +32,17 @@
   $: themeLabel = 'Theme: ' + ($themeChoiceStore || 'system');
 
   let runLabel = '';
+  let narrow = false;
   $: if ($status) runLabel = runningLabel($status);
 
   const dotClass = (s) => !s ? '' : s.ready ? 'ok-bg' : s.running ? 'wait-bg' : 'off-bg';
   const stateText = (s) => $statusError ? 'panel unavailable' : !s ? '—' : s.ready ? 'assistant ready' : s.running ? 'loading…' : 'stopped';
 
   onMount(() => {
+    const media = window.matchMedia('(max-width: 900px)');
+    const syncNarrow = () => { narrow = media.matches; };
+    syncNarrow();
+    media.addEventListener('change', syncNarrow);
     initRouting();
     loadSettings().then(() => route());
     refreshStatus();
@@ -67,7 +72,12 @@
     const offMenu = window.desktop?.onMenuCommand?.((command) => {
       if (command === 'settings') location.hash = '#panel';
     });
-    return () => { timers.forEach(clearInterval); unsub(); offMenu?.(); };
+    return () => {
+      timers.forEach(clearInterval);
+      media.removeEventListener('change', syncNarrow);
+      unsub();
+      offMenu?.();
+    };
   });
 </script>
 
@@ -79,9 +89,11 @@
     <SidebarItem href="#components" active={$view === 'components'} class="min-h-11 max-[640px]:hidden">Programs and models</SidebarItem>
     <SidebarItem href="#components" active={$view === 'components'} class="min-h-11 min-[641px]:hidden">Models</SidebarItem>
   </Stack>
-  <div class="tabs-pill">
-    <Tabs items={tabItems} value={$view} on:change={onTab} variant="pill" label="Sections" />
-  </div>
+  {#if narrow}
+    <div class="tabs-pill">
+      <Tabs items={tabItems} value={$view} on:change={onTab} variant="pill" label="Sections" />
+    </div>
+  {/if}
   <div class="side-foot">
     <span class="runinfo">{runLabel}</span>
     <span class="state"><span class="dot {dotClass($status)}"></span><span>{stateText($status)}</span></span>
