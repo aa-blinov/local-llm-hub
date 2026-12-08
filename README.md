@@ -3,6 +3,7 @@
 [![ci](https://github.com/aa-blinov/local-llm-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/aa-blinov/local-llm-hub/actions/workflows/ci.yml)
 [![house style](https://github.com/aa-blinov/local-llm-hub/actions/workflows/house-style.yml/badge.svg)](https://github.com/aa-blinov/local-llm-hub/actions/workflows/house-style.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[Landing](https://aa-blinov.github.io/local-llm-hub/) · [Latest release](https://github.com/aa-blinov/local-llm-hub/releases/latest)
 
 A web panel for running language models on a Mac with Apple Silicon. Pick a model and an engine, start the assistant with one button, check its answers, and keep an eye on memory. Everything runs locally, with no cloud.
 

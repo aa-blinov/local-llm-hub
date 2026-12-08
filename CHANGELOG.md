@@ -4,7 +4,11 @@ All notable changes. Newest versions first, in the Keep a Changelog format.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-08
+
 ### Added
+
+- A bilingual English/Russian landing page is published on GitHub Pages with installation as the main action.
 
 - oMLX is available as a Homebrew engine for MLX models, with continuous batching, tiered SSD caching and a
   macOS 15+ requirement. The panel uses oMLX's discovered model ids and its own cache folder.
