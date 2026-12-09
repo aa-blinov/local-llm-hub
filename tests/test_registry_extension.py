@@ -21,6 +21,21 @@ def test_simple_block_and_relative_engine_path(tmp_path):
     assert reg.engines["mlx"].binary == ROOT / ".venv" / "bin" / "mlx_vlm.server"
 
 
+def test_qwen4_record_is_an_omlx_model_with_ssd_offload():
+    from pathlib import Path
+
+    reg = load(Path(__file__).resolve().parents[1] / "config" / "registry.json")
+    model = reg.models["qwen4-35b-a3b-oq4e-mtp"]
+    assert model.engine == "omlx" and model.engine_list == ["omlx"]
+    assert model.repo == "mlx-community/Qwen4-35B-A3B-oQ4e-mtp"
+    assert model.path == Path.home() / ".omlx" / "models" / "Qwen4-35B-A3B-oQ4e-mtp"
+    assert model.simple["size_gib"] == 32.8
+    assert model.simple["resident_size_gib"] == 20.9
+    assert model.memory["ssd_offload_engine"] == "omlx"
+    assert model.memory["kv_on_ssd"] is True
+    assert 196608 in model.memory["context_choices"]
+
+
 def test_model_without_simple_block_is_not_shown_in_simple(tmp_path):
     reg_file = tmp_path / "registry.json"
     reg_file.write_text(json.dumps({

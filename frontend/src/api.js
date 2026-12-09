@@ -36,6 +36,7 @@ export const getJob = (id) => api(`/api/jobs/${encodeURIComponent(id)}`);
 export const getRecommend = (purpose) => api(`/api/recommend?purpose=${encodeURIComponent(purpose)}`);
 export const getContextAdvice = (model, kvQuery) => api(`/api/context-advice?model=${encodeURIComponent(model)}${kvQuery}`);
 export const getPreflight = (query) => api(`/api/preflight?${query}`);
+export const getModelFit = (model, engine) => api(`/api/model-fit?model=${encodeURIComponent(model)}&engine=${encodeURIComponent(engine)}`);
 
 export const startEngine = (body) => api('/api/start', body);
 export const stopEngine = () => api('/api/stop', {});

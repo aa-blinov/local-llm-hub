@@ -1,20 +1,65 @@
 <script>
   // Programs and models view: engines and models with install and remove,
   // adding a model from Hugging Face, model folders, the job log.
-  import { Badge, Button, Card, Stack, Table, TextArea, TextField } from '@monos/ui';
+  import { Badge, Button, Card, Select, Stack, Table, TextArea, TextField } from '@monos/ui';
   import {
-    comps, folders, userModels, jobPanel, hfMsg, folderMsg,
-    brewMissing, brewMsg, installHomebrewAction,
+    catalog, comps, folders, userModels, jobPanel, hfMsg, folderMsg,
+    brewMissing, brewMsg, installHomebrewAction, engineOptions,
     componentAction, cancelWatchedJob,
     addHfModel, removeHfModel, addFolder, removeFolder,
   } from '../lib/state.js';
-  import { friendly } from '../api.js';
+  import { friendly, getModelFit } from '../api.js';
   import { linkHint } from '../lib/linkHint.js';
 
   let hfRepo = '';
   const folderHint = 'One folder per line';
   const folderExample = 'For example: /Volumes/Models, ~/.lmstudio/models or ~/Documents/my-model';
   let folderPath = '';
+
+  let fitModel = 'qwen4-35b-a3b-oq4e-mtp';
+  let fitEngine = 'omlx';
+  let fitData = null;
+  let fitLoading = false;
+  $: if ($catalog) {
+    if (!$catalog.models[fitModel]) fitModel = Object.keys($catalog.models)[0] || '';
+    const info = $catalog.models[fitModel];
+    if (info && !(info.engines || [info.engine]).includes(fitEngine)) fitEngine = info.engine;
+  }
+  $: fitModelOptions = $catalog
+    ? Object.entries($catalog.models).map(([value, info]) => ({ value, label: info.label }))
+    : [];
+  $: fitEngineOptions = $catalog && fitModel
+    ? engineOptions($catalog).filter((option) => {
+        const info = $catalog.models[fitModel];
+        return info && (info.engines || [info.engine]).includes(option.value);
+      })
+    : [];
+  $: if ($catalog && fitModel && fitEngine) void refreshFit();
+
+  async function refreshFit() {
+    fitLoading = true;
+    fitData = await getModelFit(fitModel, fitEngine);
+    fitLoading = false;
+  }
+
+  const fitColumns = [
+    { key: 'label', label: 'Mac configuration' },
+    { key: 'ram', label: 'RAM', align: 'right' },
+    { key: 'ctx', label: 'Context', align: 'right' },
+    { key: 'memory', label: 'Peak RAM / SSD', align: 'right' },
+    { key: 'verdict', label: 'Fit' },
+  ];
+  const gib = (value) => (value == null ? '—' : value.toFixed(1) + ' GiB');
+  $: fitRows = fitData && fitData.rows
+    ? fitData.rows.map((row) => ({
+        ...row,
+        ram: row.ram_gib == null ? '—' : row.ram_gib.toFixed(0) + ' GB',
+        ctx: row.ctx == null ? '—' : row.ctx.toLocaleString('en-US') + ' tokens',
+        need: gib(row.need_gib),
+        ssd: gib(row.ssd_cache_gib),
+        memory: `${gib(row.peak_gib)} / ${gib(row.ssd_cache_gib)}`,
+      }))
+    : [];
 
   // The job log keeps its place when read to the end, like the program log.
   let jobEl;
@@ -141,6 +186,35 @@
       {/if}
     </svelte:fragment>
   </Table>
+
+  <h2 class="panel-sub">Memory calculator</h2>
+  <p class="hint" use:linkHint>Estimates the conversation length for this Mac and common Apple Silicon configurations. SSD offload keeps the N-gram table and KV pages on disk; the prefill peak still has to fit in RAM.</p>
+  <div class="row-actions end">
+    <Select label="Model" options={fitModelOptions} value={fitModel} on:change={(e) => { fitModel = e.detail.value; refreshFit(); }} />
+    <Select label="Program" options={fitEngineOptions} value={fitEngine} on:change={(e) => { fitEngine = e.detail.value; refreshFit(); }} />
+  </div>
+  <div class="block" style="min-height:18rem;overflow-x:auto">
+    {#if fitLoading && !fitData}
+      <p class="hint" use:linkHint>Calculating memory…</p>
+    {:else if fitData && fitData.ok}
+      <p class="hint" use:linkHint>{fitData.formula}</p>
+      <Table columns={fitColumns} rows={fitRows} rowKey="key" caption="Model fit by Mac configuration" emptyLabel="No configurations">
+        <svelte:fragment slot="cell" let:row let:column>
+          {#if column.key === 'label'}
+            <div class="font-medium">{row.current ? 'This Mac — ' : ''}{row.label}</div>
+          {:else if column.key === 'verdict'}
+            <Badge tone={row.verdict === 'fits' ? 'success' : row.verdict === 'unknown' ? undefined : 'warning'} class="border border-line rounded-full px-2">
+              {row.verdict === 'fits' ? 'fits' : row.verdict === 'unknown' ? 'unknown' : 'too small'}
+            </Badge>
+          {:else}
+            <span class="tabular-nums whitespace-nowrap">{row[column.key]}</span>
+          {/if}
+        </svelte:fragment>
+      </Table>
+    {:else}
+      <p class="hint" use:linkHint>Choose a model to see the memory estimate.</p>
+    {/if}
+  </div>
 
   <h2 class="panel-sub">Add a model from Hugging Face</h2>
   <p class="hint" use:linkHint>Paste a repository name, for example mlx-community/Qwen3.6-27B-4bit. The app checks it first. Nothing is downloaded until you press Install.</p>

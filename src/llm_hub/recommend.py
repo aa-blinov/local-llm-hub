@@ -31,7 +31,8 @@ def recommend(candidates: list[dict], purpose: str, ram_gib: float | None) -> di
         fits = ranked
     else:
         limit = ram_gib * USABLE_SHARE
-        fits = [c for c in ranked if c["size_gib"] + HEADROOM_GIB <= limit]
+        fits = [c for c in ranked
+                if c.get("resident_size_gib", c["size_gib"]) + HEADROOM_GIB <= limit]
     if not fits:
         return {"ok": False, "ram_gib": ram_gib,
                 "message": f"No model for {PURPOSES[purpose]} fits in the {ram_gib:.0f} GiB of this Mac. "
@@ -40,8 +41,12 @@ def recommend(candidates: list[dict], purpose: str, ram_gib: float | None) -> di
     if ram_gib is None:
         reason = "Memory of this Mac could not be read, so the fit is not checked."
     else:
-        spare = ram_gib - best["size_gib"]
+        resident = best.get("resident_size_gib", best["size_gib"])
+        spare = ram_gib - resident
         reason = f"Fits in this Mac's {ram_gib:.0f} GiB with about {spare:.0f} GiB to spare."
+        if resident < best["size_gib"]:
+            reason += (f" The download is {best['size_gib']:.0f} GiB; SSD offload keeps "
+                       f"about {resident:.0f} GiB in RAM.")
     if best.get("speed"):
         reason += " " + best["speed"]
     return {"ok": True, "key": best["key"], "label": best["label"], "reason": reason, "ram_gib": ram_gib}

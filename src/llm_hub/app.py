@@ -18,9 +18,10 @@ from .components import Components, Jobs
 from .config import ROOT, REGISTRY_PATH, load, load_user_models, registry_stamp, reload_into, save_model_dirs
 from .usermodels import ModelAddError, add_user_model, remove_user_model
 from .recommend import memory_gib, recommend
+from .hardware import COMMON_CONFIGURATIONS, current_profile
 from .downloads import DownloadManager
 from .opencode import sync_config, status_config
-from .preflight import BUDGET_SHARE, context_need_gib, estimate, recommend_context
+from .preflight import BUDGET_SHARE, context_need_gib, estimate, fit_matrix, recommend_context
 from .supervisor import Supervisor, history_tail, memory, port_busy
 
 STATIC = Path(__file__).parent / "static"           # fonts and the monos-ui kit css
@@ -296,6 +297,7 @@ def create_app() -> FastAPI:
             simple = m.simple or {}
             if simple.get("rank") and simple.get("size_gib") is not None:
                 cands.append({"key": key, "label": m.label, "size_gib": float(simple["size_gib"]),
+                              "resident_size_gib": float(simple.get("resident_size_gib", simple["size_gib"])),
                               "rank": simple["rank"], "speed": simple.get("speed", "")})
         return recommend(cands, purpose, memory_gib())
 
@@ -350,14 +352,19 @@ def create_app() -> FastAPI:
         chosen = reg.engines.get(engine or "") or reg.engines[m.engine]
         choices = chosen.ctx_choices
         apc_gib = 6.0 if total >= 48 else 2.0  # prefix-cache memory counts against the same budget
-        advice = recommend_context(m, choices, total, apc_gib=apc_gib, kv_bits=kv_bits if kv_bits in (4, 8) else None)
+        advice = recommend_context(m, choices, total, apc_gib=apc_gib,
+                                   kv_bits=kv_bits if kv_bits in (4, 8) else None,
+                                   engine_key=chosen.key)
         advice["apc_mem_gb"] = apc_gib
         advice["prefill"] = 512
         return advice
 
     @app.get("/api/preflight")
-    def preflight(model: str, ctx: int, kv_bits: int | None = None):
+    def preflight(model: str, ctx: int, kv_bits: int | None = None, engine: str | None = None):
         m = model_or_404(model)
+        engine_key = engine or m.engine
+        if engine_key not in reg.engines:
+            raise HTTPException(status_code=404, detail="no such engine")
         # The threshold the Settings view offers is the one that decides whether the disk-as-memory
         # sentence appears: a field that changes nothing is worse than no field.
         try:
@@ -366,9 +373,18 @@ def create_app() -> FastAPI:
             swap_warn = 8.0
         reclaim = 0.0
         if sup.current is not None and sup.current.key == m.key and sup.status()["running"]:
-            base = estimate(m, ctx, kv_bits=kv_bits, swap_warn_gib=swap_warn)
-            reclaim = base["weights_gib"] or 0.0
-        return estimate(m, ctx, reclaim_gib=reclaim, kv_bits=kv_bits, swap_warn_gib=swap_warn)
+            base = estimate(m, ctx, kv_bits=kv_bits, swap_warn_gib=swap_warn, engine_key=engine_key)
+            reclaim = base["resident_weights_gib"] or base["weights_gib"] or 0.0
+        return estimate(m, ctx, reclaim_gib=reclaim, kv_bits=kv_bits,
+                        swap_warn_gib=swap_warn, engine_key=engine_key)
+
+    @app.get("/api/model-fit")
+    def model_fit(model: str, engine: str | None = None):
+        m = model_or_404(model)
+        engine_key = engine or m.engine
+        if engine_key not in reg.engines:
+            raise HTTPException(status_code=404, detail="no such engine")
+        return fit_matrix(m, engine_key, current_profile(), COMMON_CONFIGURATIONS)
 
     @app.post("/api/download")
     def download(body: ModelBody):

@@ -17,7 +17,7 @@ A web panel for running language models on a Mac with Apple Silicon. Pick a mode
 
 ![Settings view: launch, the status of a program that is not running, memory of the Mac, general settings and the log](docs/screenshots/settings.png)
 
-**Programs and models** - engines and models with one action each, a repository to add by name, and folders to search for models already on the disk.
+**Programs and models** - engines and models with one action each, a repository to add by name, folders to search for models already on the disk, and a memory calculator for the current Mac and common 16–128 GB configurations.
 
 ![Programs and models view: engine and model lists, a repository field and the folders to search](docs/screenshots/components.png)
 
@@ -46,7 +46,9 @@ The installer creates the environment, installs the packages, builds llama.cpp w
 ## What it does
 
 - **Five engines.** MLX (`mlx_vlm.server`), Apple's `mlx-lm`, `rapid-mlx` and `oMLX` for models in MLX format, llama.cpp (`llama-server`, Metal) for GGUF. oMLX adds continuous batching and tiered SSD caching and requires macOS 15+. You choose the engine during installation or in the interface, and one downloaded model can be served by any engine that reads its format.
-- **Memory check before start.** The panel estimates the weights, the KV cache and the prefix cache for the chosen conversation length and compares them with available memory. It warns you before the model loads, in plain words, and Start becomes a second action named "Start anyway" so a warning is not a wall.
+- **Memory check before start.** The panel estimates the weights, the KV cache, the prefix cache and the measured prefill peak for the chosen conversation length. It warns you before the model loads, in plain words, and Start becomes a second action named "Start anyway" so a warning is not a wall.
+- **Memory calculator.** The Programs and models screen compares the current Mac with common 16, 24, 32, 48, 64, 96 and 128 GB configurations. For oMLX SSD-offload models it counts resident weights separately from KV pages stored on disk.
+- **Qwen 4 35B-A3B.** The catalog includes the oQ4e + MTP build for oMLX: 32.8 GiB on disk, about 20.9 GiB resident with SSD N-gram offload, and 192k verified on a 48 GB Mac.
 - **Long conversations, less memory.** For MLX models the KV cache can be stored in 8-bit or 4-bit (4-bit is the default). Context sizes run from 32k to 256k tokens; the panel shows which of them fit this Mac.
 - **Automatic restart.** If an engine crashes, it restarts by itself, at most three times in ten minutes. Every event is written to a local history.
 - **Model downloads** from Hugging Face in the background, with progress, resume after an interruption and cancel. Gated models are supported with a token.

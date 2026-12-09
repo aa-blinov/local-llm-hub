@@ -256,6 +256,72 @@
         "omlx"
       ]
     },
+    "qwen4-35b-a3b-oq4e-mtp": {
+      "label": "Qwen 4 35B-A3B, oQ4e + MTP (oMLX)",
+      "engine": "omlx",
+      "repo": "mlx-community/Qwen4-35B-A3B-oQ4e-mtp",
+      "path": "~/.omlx/models/Qwen4-35B-A3B-oQ4e-mtp",
+      "notes": "32.8 GiB download; about 20.9 GiB resident with SSD N-gram offload. 1M native context, 192k verified on a 48 GB Mac. Enable Trust Remote Code in oMLX.",
+      "simple": {
+        "size": "≈33 GiB download, ≈21 GiB resident",
+        "size_gib": 32.8,
+        "resident_size_gib": 20.9,
+        "about": "Flagship coding model. oMLX keeps the N-gram table on SSD and uses MTP for faster generation.",
+        "rank": {
+          "agent": 1,
+          "chat": 2
+        },
+        "speed": "Measured on this Mac: 192k context at about 750 prefill tokens per second."
+      },
+      "sampling": {
+        "default": "general",
+        "modes": {
+          "general": {
+            "label": "Best for this model (temp 0.7, top-p 0.95)",
+            "temperature": 0.7,
+            "top_p": 0.95
+          }
+        }
+      },
+      "memory": {
+        "measured": "oMLX 0.8.6rc1 on Apple Silicon, 48 GB RAM, SSD N-gram offload, MTP on",
+        "weights_gib": 32.8,
+        "resident_weights_gib": 20.9,
+        "ssd_offload_engine": "omlx",
+        "kv_on_ssd": true,
+        "kv_bytes_per_token": 23227,
+        "context_choices": [
+          32768,
+          65536,
+          131072,
+          196608,
+          262144,
+          524288,
+          1048576
+        ],
+        "overhead_gib": {
+          "8192": 0.8,
+          "32768": 1.2,
+          "65536": 1.6,
+          "131072": 2.2,
+          "196608": 2.636,
+          "262144": 3.2,
+          "524288": 5.0
+        },
+        "prefill_peak_gib": {
+          "8192": 21.8,
+          "32768": 22.2,
+          "65536": 22.6,
+          "131072": 23.2,
+          "196608": 23.536,
+          "262144": 36.4,
+          "524288": 36.4
+        }
+      },
+      "engines": [
+        "omlx"
+      ]
+    },
     "groot-19b-a3b-optiq4": {
       "label": "Groot 19B-A3B, OptiQ 4-bit (MLX)",
       "engine": "mlx",

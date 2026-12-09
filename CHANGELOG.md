@@ -4,6 +4,11 @@ All notable changes. Newest versions first, in the Keep a Changelog format.
 
 ## [Unreleased]
 
+### Added
+
+- Qwen 4 35B-A3B oQ4e + MTP is available as an oMLX model, with measured memory metadata for SSD N-gram offload.
+- The Programs and models screen has a memory calculator for the current Mac and common 16–128 GB Apple Silicon configurations. It accounts for resident weights, KV pages on SSD and the measured prefill peak.
+
 ### Fixed
 
 - The landing page switches to a wider two-column hero earlier, keeps the install command readable, centers the

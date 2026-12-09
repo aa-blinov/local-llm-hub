@@ -32,7 +32,7 @@ from that record unless the engine has its own adapter. See [`adding-an-engine.m
 
 ## Memory
 
-`preflight.py` estimates the weights and the KV cache. For hybrid models, the KV cache is calculated only for the full-attention layers, using `config.json`.
+`preflight.py` estimates the weights, the KV cache, runtime overhead and the measured prefill peak. For hybrid models, the KV cache is calculated only for the full-attention layers, using `config.json`. A model can declare its size in the registry before it is downloaded. oMLX models can also declare resident weights and KV-on-SSD, so the estimate counts the N-gram table and KV pages separately from RAM.
 
 `maintenance.py` hands back the memory the system holds as a cache: it runs `/usr/sbin/purge` through macOS's own
 administrator prompt, so no password is stored anywhere. Swap cannot be emptied by a command, and the module says so
@@ -82,6 +82,8 @@ One formula, used by the pre-start check and by the context advice:
 - **overhead**: activation buffers and runtime memory above weights and KV, measured with MLX at a 512-token prefill step. Each model stores its measured points in `config/registry.json` (`memory.overhead_gib`, at 8k, 32k, 64k and 128k tokens) and the value is interpolated between them. Measured points are 8k, 32k, 64k, 128k and 256k tokens (128k and 256k from a 289k-token prompt). Above the measured range, and for models without measurements, the generic rule applies: 0.6 GiB plus 1.15 GiB per 64k tokens, which is slightly above the measured curve.
 - **prefix cache**: the `apc_mem_gb` cap (6 GB on Macs with 48 GB or more, 2 GB below). The engine never exceeds this cap, so the full cap is counted.
 
-The advice compares `needed` with 75% of the Mac's total memory and picks the largest context that fits. The 75% share is a planning margin, not a measured limit.
+The advice compares `needed` with 75% of the Mac's total memory and picks the largest context that fits. The 75% share is a planning margin, not a measured limit. When a model publishes `memory.prefill_peak_gib`, the higher of the steady-state need and that measured peak is used, so a context that would spike above the Metal limit is not recommended.
+
+`GET /api/model-fit` applies the same formula to the current Mac and to common 16–128 GB configurations from `hardware.py`. For an SSD-offload engine the formula is `RAM = resident weights + runtime overhead`; KV is reported as SSD cache, while the prefill peak still has to fit in RAM.
 
 Measured with MLX, prefill step 512: the KV term matches the formula within about 0.2 GiB up to 64k. The overhead above weights and KV grows faster than linearly: about 2.8 GiB at 128k and 5.1 GiB at 256k for the Qwen 3.5/3.6 family.

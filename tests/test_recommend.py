@@ -23,6 +23,18 @@ def test_small_model_still_fits_small_memory():
     assert recommend(CANDIDATES, "quick", 16.0)["key"] == "small"
 
 
+def test_resident_size_is_used_for_ssd_offload_models():
+    candidates = [
+        {"key": "disk-heavy", "label": "Disk heavy", "size_gib": 32.8,
+         "resident_size_gib": 20.9, "rank": {"agent": 1}, "speed": ""},
+        {"key": "small", "label": "Small", "size_gib": 18.0,
+         "rank": {"agent": 2}, "speed": ""},
+    ]
+    out = recommend(candidates, "agent", 48.0)
+    assert out["ok"] and out["key"] == "disk-heavy"
+    assert "SSD offload" in out["reason"]
+
+
 def test_unknown_memory_still_recommends_without_fit_claim():
     out = recommend(CANDIDATES, "agent", None)
     assert out["ok"] and out["key"] == "main" and "could not be read" in out["reason"]

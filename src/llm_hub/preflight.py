@@ -17,6 +17,7 @@ PAGE = 16384
 # The generic rule is a line through those points with a small safety margin.
 OVERHEAD_BASE_GIB = 0.6
 OVERHEAD_PER_64K_GIB = 1.15
+PREFILL_PEAK_PER_64K_GIB = 4.0
 
 
 def overhead_gib(ctx: int) -> float:
@@ -57,7 +58,23 @@ def _weights_bytes(model: Model) -> int | None:
     return total
 
 
+def _declared_weights_bytes(model: Model) -> int | None:
+    """Registry size used before the model is downloaded."""
+    mem = getattr(model, "memory", None) or {}
+    value = mem.get("weights_gib")
+    if value is None:
+        value = (getattr(model, "simple", None) or {}).get("size_gib")
+    try:
+        return int(float(value) * GIB) if value is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
 def _kv_bytes_per_token(model: Model) -> int | None:
+    mem = getattr(model, "memory", None) or {}
+    declared = mem.get("kv_bytes_per_token")
+    if declared:
+        return int(declared)
     base = model.resolve()
     if base is None or base.is_file():
         return None  # GGUF: no model config next to the file, KV is not estimated
@@ -115,33 +132,82 @@ def kv_scale(kv_bits: int | None) -> float:
     return (kv_bits + 0.5) / 16
 
 
-def context_need_gib(model: Model, ctx: int, apc_gib: float = 0.0, kv_bits: int | None = None) -> float | None:
-    """Memory needed to run `model` at `ctx` tokens: weights + KV cache + overhead + prefix cache."""
-    weights = _weights_bytes(model)
+def prefill_peak_gib(model: Model, ctx: int) -> float | None:
+    """Measured prefill peak for models that publish one, interpolated between context sizes."""
+    pts = (getattr(model, "memory", None) or {}).get("prefill_peak_gib") or {}
+    if not pts:
+        return None
+    xs = sorted((int(k), float(v)) for k, v in pts.items())
+    if ctx <= xs[0][0]:
+        return xs[0][1]
+    if ctx >= xs[-1][0]:
+        return xs[-1][1] + PREFILL_PEAK_PER_64K_GIB * (ctx - xs[-1][0]) / 65536
+    for (x0, y0), (x1, y1) in zip(xs, xs[1:]):
+        if x0 <= ctx <= x1:
+            return y0 + (y1 - y0) * (ctx - x0) / (x1 - x0)
+    return None
+
+
+def memory_breakdown(model: Model, ctx: int, apc_gib: float = 0.0, kv_bits: int | None = None,
+                     engine_key: str | None = None, ssd_offload: bool | None = None) -> dict | None:
+    """Weights, KV, runtime and prefill peak for one model/engine/context combination."""
+    weights = _weights_bytes(model) or _declared_weights_bytes(model)
     if weights is None:
         return None
+    mem = getattr(model, "memory", None) or {}
+    engine_key = engine_key or getattr(model, "engine", None)
+    offload = ssd_offload if ssd_offload is not None else bool(
+        engine_key and engine_key == mem.get("ssd_offload_engine")
+    )
+    weights_gib = weights / GIB
+    resident = float(mem.get("resident_weights_gib", weights_gib)) if offload else weights_gib
     kv_tok = _kv_bytes_per_token(model)
-    kv = (kv_tok * ctx / GIB * kv_scale(kv_bits)) if kv_tok else 0.0
-    return weights / GIB + kv + overhead_for(model, ctx) + apc_gib
+    kv = kv_tok * ctx / GIB * kv_scale(kv_bits) if kv_tok else 0.0
+    kv_ram = 0.0 if offload and mem.get("kv_on_ssd") else kv
+    overhead = overhead_for(model, ctx)
+    ram_total = resident + kv_ram + overhead + apc_gib
+    peak = max(ram_total, prefill_peak_gib(model, ctx) or ram_total)
+    return {
+        "weights_gib": weights_gib,
+        "resident_weights_gib": resident,
+        "kv_gib": kv,
+        "kv_ram_gib": kv_ram,
+        "ssd_cache_gib": kv if offload and mem.get("kv_on_ssd") else 0.0,
+        "overhead_gib": overhead,
+        "ram_total_gib": ram_total,
+        "peak_gib": peak,
+        "total_gib": peak,
+    }
+
+
+def context_need_gib(model: Model, ctx: int, apc_gib: float = 0.0, kv_bits: int | None = None,
+                     engine_key: str | None = None) -> float | None:
+    """Memory needed to run `model` at `ctx` tokens, including the measured prefill peak."""
+    parts = memory_breakdown(model, ctx, apc_gib, kv_bits, engine_key)
+    return parts["total_gib"] if parts else None
 
 
 def recommend_context(model: Model, choices: list[int], total_gib: float, share: float = BUDGET_SHARE,
-                      apc_gib: float = 0.0, kv_bits: int | None = None) -> dict:
-    """Largest context from `choices` whose weights + KV cache + overhead + prefix cache fit in `share` of total memory.
-
-    Uses total memory, not the currently free memory, so the advice is about the hardware, not the moment.
-    """
-    weights = _weights_bytes(model)
-    if weights is None:
+                      apc_gib: float = 0.0, kv_bits: int | None = None,
+                      engine_key: str | None = None) -> dict:
+    """Largest context whose measured prefill peak fits in `share` of the Mac's total memory."""
+    if memory_breakdown(model, min(choices or [32768]), engine_key=engine_key) is None:
         return {"ok": False, "message": "Download the model first: its size is needed for the advice."}
     if not choices:
+        choices = (getattr(model, "memory", None) or {}).get("context_choices") or []
+    if not choices:
         return {"ok": False, "message": "This engine has no context choices."}
-    kv_tok = _kv_bytes_per_token(model)
     budget = total_gib * share
     options = []
     for ctx in sorted(choices, reverse=True):
-        need = context_need_gib(model, ctx, apc_gib, kv_bits)
-        options.append({"ctx": ctx, "need_gib": round(need, 1), "fits": need <= budget})
+        parts = memory_breakdown(model, ctx, apc_gib, kv_bits, engine_key)
+        options.append({
+            "ctx": ctx,
+            "need_gib": round(parts["ram_total_gib"], 1),
+            "peak_gib": round(parts["peak_gib"], 1),
+            "ssd_cache_gib": round(parts["ssd_cache_gib"], 1),
+            "fits": parts["peak_gib"] <= budget,
+        })
     fitting = [o["ctx"] for o in options if o["fits"]]
     best = max(fitting) if fitting else min(choices)
     message = (f"Recommended for this Mac ({total_gib:.0f} GiB): {best // 1024}k context."
@@ -149,42 +215,82 @@ def recommend_context(model: Model, choices: list[int], total_gib: float, share:
                f"Even the smallest context ({min(choices) // 1024}k) is above the comfortable limit for this Mac "
                f"({budget:.0f} GiB of {total_gib:.0f} GiB). Use a smaller model.")
     return {"ok": True, "ctx": best, "fits": bool(fitting), "budget_gib": round(budget, 1),
-            "total_gib": round(total_gib, 1), "options": options, "message": message}
+            "total_gib": round(total_gib, 1), "engine_key": engine_key,
+            "options": options, "message": message}
+
+
+def fit_matrix(model: Model, engine_key: str | None, current: dict, profiles: list[dict]) -> dict:
+    """Fit recommendations for the current Mac and common Apple Silicon configurations."""
+    engine_key = engine_key or getattr(model, "engine", None)
+    mem = getattr(model, "memory", None) or {}
+    choices = mem.get("context_choices") or [32768, 65536, 131072, 262144]
+    rows = []
+    for profile in [current, *profiles]:
+        ram = profile.get("ram_gib")
+        if ram is None:
+            rows.append({**profile, "ctx": None, "fits": False, "verdict": "unknown"})
+            continue
+        advice = recommend_context(model, choices, float(ram), engine_key=engine_key)
+        best = advice.get("ctx")
+        parts = memory_breakdown(model, best, engine_key=engine_key) if best else None
+        rows.append({
+            **profile,
+            "ctx": best,
+            "fits": advice.get("fits", False),
+            "need_gib": round(parts["ram_total_gib"], 1) if parts else None,
+            "peak_gib": round(parts["peak_gib"], 1) if parts else None,
+            "ssd_cache_gib": round(parts["ssd_cache_gib"], 1) if parts else None,
+            "verdict": "fits" if advice.get("fits") else "too-small",
+        })
+    offload = engine_key == mem.get("ssd_offload_engine")
+    formula = (
+        "RAM = resident weights + runtime overhead. KV pages to SSD; the measured prefill peak must stay below 75% of RAM."
+        if offload else
+        "RAM = weights + KV cache + runtime overhead. The measured prefill peak must stay below 75% of RAM."
+    )
+    return {
+        "ok": True,
+        "model": model.label,
+        "engine": engine_key,
+        "formula": formula,
+        "rows": rows,
+    }
 
 
 def estimate(model: Model, ctx: int, reclaim_gib: float = 0.0, kv_bits: int | None = None,
-             swap_warn_gib: float = 8.0) -> dict:
+             swap_warn_gib: float = 8.0, engine_key: str | None = None) -> dict:
     """reclaim_gib: memory freed if the current run of this same model is stopped.
 
     swap_warn_gib: the disk-as-memory sentence appears only above the threshold the Settings view
     offers, so the field a person sets is the field that speaks.
     """
-    weights = _weights_bytes(model)
     kv_tok = _kv_bytes_per_token(model)
+    parts = memory_breakdown(model, ctx, kv_bits=kv_bits, engine_key=engine_key)
     vm = _vm()
     available = vm["free_gib"] + vm["inactive_gib"] + reclaim_gib
     result = {
-        "weights_gib": round(weights / GIB, 2) if weights else None,
-        "kv_gib": None,
-        "overhead_gib": round(overhead_for(model, ctx), 2),
-        "total_gib": None,
+        "weights_gib": round(parts["weights_gib"], 2) if parts else None,
+        "resident_weights_gib": round(parts["resident_weights_gib"], 2) if parts else None,
+        "kv_gib": round(parts["kv_gib"], 2) if parts else None,
+        "kv_ram_gib": round(parts["kv_ram_gib"], 2) if parts else None,
+        "ssd_cache_gib": round(parts["ssd_cache_gib"], 2) if parts else None,
+        "overhead_gib": round(parts["overhead_gib"], 2) if parts else round(overhead_for(model, ctx), 2),
+        "peak_gib": round(parts["peak_gib"], 2) if parts else None,
+        "total_gib": round(parts["total_gib"], 2) if parts else None,
         "available_gib": round(available, 2),
         "reclaim_gib": round(reclaim_gib, 2),
         "swap_used_gib": round(vm["swap_used_gib"], 2),
         "verdict": "unknown",
         "message": "",
     }
-    if weights is None:
+    if parts is None:
         result["message"] = "model files not found"
         return result
+    total = parts["total_gib"]
     if kv_tok is None:
-        result["total_gib"] = round(weights / GIB + overhead_for(model, ctx), 2)
         result["message"] = "KV cache not estimated (no config.json); estimate uses weights only"
-        result["verdict"] = "ok" if result["total_gib"] < available * 0.8 else "risk"
+        result["verdict"] = "ok" if total < available * 0.8 else "risk"
         return result
-    kv = kv_tok * ctx / GIB * kv_scale(kv_bits)
-    total = weights / GIB + kv + overhead_for(model, ctx)
-    result.update({"kv_gib": round(kv, 2), "total_gib": round(total, 2)})
     # The words are the interface's own: a person reads "conversation length" on the field and
     # "disk used as memory" under the memory meter, so the sentence uses those and not the names of
     # the mechanisms behind them.
