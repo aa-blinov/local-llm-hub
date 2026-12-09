@@ -24,8 +24,9 @@ bash -n scripts/bootstrap.sh
 - `src/llm_hub/supervisor.py` — engine process, automatic restart, event log, test chat.
 - `src/llm_hub/procs.py` — stopping a background command together with its children.
 - `src/llm_hub/downloads.py` — background downloads from Hugging Face.
-- `src/llm_hub/components.py` — installing and removing engines and models.
-- `src/llm_hub/preflight.py` — memory estimate.
+- `src/llm_hub/components.py` — installing and removing engines and models, including official release wheels in isolated venvs.
+- `src/llm_hub/preflight.py` — memory estimate, fit matrix and context advice.
+- `src/llm_hub/hardware.py` — current Mac profile and common Apple Silicon memory configurations.
 - `src/llm_hub/localscan.py` — finding models in user folders.
 - `src/llm_hub/settings.py` — settings, including the token.
 - `src/llm_hub/opencode.py` — provider block in the opencode config.

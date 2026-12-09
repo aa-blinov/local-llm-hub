@@ -287,7 +287,8 @@ def _merge_models(data: dict, shipped: dict) -> None:
     for key, record in (shipped.get("models") or {}).items():
         here = models.get(key)
         if not isinstance(here, dict):
-            continue  # a model the data copy does not have is not added behind a person's back
+            models[key] = record  # a new version may add a model to the installed catalog
+            continue
         for field in MODEL_FIELDS:
             if field in record and field not in here:
                 here[field] = record[field]

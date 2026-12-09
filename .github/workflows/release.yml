@@ -1,12 +1,17 @@
 name: release
 
-# Tag-triggered release. A tag of v* builds the Python distribution and
-# publishes it with the changelog section for that version as the body.
+# Tag-triggered release. A tag of v* builds the Python distribution and the
+# macOS application, then publishes both with the changelog section as the body.
 
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing release tag, for example v1.2.0'
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -14,20 +19,27 @@ permissions:
 jobs:
   release:
     name: Release
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          ref: ${{ inputs.tag || github.ref }}
 
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
       - name: Extract the version and its changelog section
         id: version
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
+          VERSION="${RELEASE_TAG#v}"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           awk -v v="$VERSION" '
             /^## \[/ { if (found) exit; if (index($0, "[" v "]")) { found = 1; next } }
@@ -35,13 +47,28 @@ jobs:
           ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
           test -s "$RUNNER_TEMP/notes.md" || { echo "No changelog section for $VERSION"; exit 1; }
 
-      - name: Build
+      - name: Build Python distribution
         run: |
           python3 -m pip install --upgrade build
           python3 -m build
 
+      - name: Install window dependencies
+        run: |
+          npm ci --no-audit --no-fund
+          test -d node_modules/electron/dist || node node_modules/electron/install.js
+
+      - name: Build macOS application
+        run: |
+          npm test
+          CSC_IDENTITY_AUTO_DISCOVERY=false npm run dist:mac
+          codesign --verify --deep --strict 'release/mac-arm64/Local LLM Hub.app'
+
       - name: Publish
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/*
+          files: |
+            dist/*
+            release/*.dmg
+            release/*.blockmap
           body_path: ${{ runner.temp }}/notes.md
+          fail_on_unmatched_files: true

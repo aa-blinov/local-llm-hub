@@ -1,7 +1,7 @@
 {
   "name": "local-llm-hub-app",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "The macOS window around the Local LLM Hub panel: Electron shell, packaged with electron-builder.",
   "license": "MIT",
   "author": "Alexander Blinov",

@@ -21,6 +21,16 @@ def test_simple_block_and_relative_engine_path(tmp_path):
     assert reg.engines["mlx"].binary == ROOT / ".venv" / "bin" / "mlx_vlm.server"
 
 
+def test_data_copy_learns_new_models_from_a_new_version():
+    from llm_hub.config import _merge_models
+
+    data = {"models": {"old": {"label": "Old"}}}
+    shipped = {"models": {"new": {"label": "New", "engine": "omlx"}}}
+    _merge_models(data, shipped)
+    assert data["models"]["old"] == {"label": "Old"}
+    assert data["models"]["new"] == {"label": "New", "engine": "omlx"}
+
+
 def test_qwen4_record_is_an_omlx_model_with_ssd_offload():
     from pathlib import Path
 

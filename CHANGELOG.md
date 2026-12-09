@@ -4,6 +4,8 @@ All notable changes. Newest versions first, in the Keep a Changelog format.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-09
+
 ### Added
 
 - Qwen 4 35B-A3B oQ4e + MTP is available as an oMLX model, with measured memory metadata for SSD N-gram offload.
@@ -11,6 +13,9 @@ All notable changes. Newest versions first, in the Keep a Changelog format.
 
 ### Fixed
 
+- oMLX installation now uses the official release wheel in an isolated venv, so the Install button no longer
+  depends on a Homebrew tap or the system Command Line Tools version.
+- An installed data-folder registry now learns newly shipped models instead of keeping only the models it had before.
 - The landing page switches to a wider two-column hero earlier, keeps the install command readable, centers the
   product proof and prevents mobile navigation labels from wrapping.
 

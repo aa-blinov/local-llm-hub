@@ -1,2 +1,2 @@
-"""Local LLM Hub: a web panel for local LLM servers (MLX and llama.cpp)."""
-__version__ = "1.1.0"
+"""Local LLM Hub: a macOS control panel for local MLX, oMLX and llama.cpp servers."""
+__version__ = "1.2.0"

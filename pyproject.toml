@@ -1,7 +1,7 @@
 [project]
 name = "local-llm-hub"
-version = "1.1.0"
-description = "Web panel to run local LLMs on Apple Silicon: choose an engine (MLX or llama.cpp), a model and its parameters."
+version = "1.2.0"
+description = "Local macOS control panel for Apple Silicon language models: MLX, oMLX and llama.cpp engines, memory planning and one-click chat."
 requires-python = ">=3.10"
 dependencies = [
   "fastapi>=0.115",

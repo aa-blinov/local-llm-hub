@@ -9,7 +9,8 @@ The application has three layers: a FastAPI backend, an interface built from Sve
 `config.shipped_registry()` is the one place that knows where this version's registry is: in a clone it is
 `ROOT/config/registry.json`, inside an application bundle it is the copy beside the package in `Contents/Resources`,
 because there `ROOT` is `Contents`. A data folder is filled from that file, and only the panel's own registry is taught
-what a newer version knows - missing fields, and recipes that changed.
+what a newer version knows - missing fields, changed recipes and models added by a newer release. User edits to existing
+models are preserved.
 
 The application refuses requests that did not come from this Mac: a `Host` that is not `127.0.0.1`, `localhost` or
 `::1`, or an `Origin` from another page, gets a refusal with a sentence in it. The API has no password, and two of its
@@ -26,9 +27,11 @@ actions ask macOS for one.
 `components.py` installs and removes engines and models. Operations run as background jobs, and each one writes its own log.
 Job and download state is persisted: a clean shutdown stops the work, and after a hard restart the next panel stops a
 recorded process group only when its process identity still matches.
-An engine is a record in `config/registry.json`: the install recipe (`pip` or a `source` build), the removal recipe, the
-command that starts it, the address that says it is ready, and the note the list shows. `engines.py` builds the command
-from that record unless the engine has its own adapter. See [`adding-an-engine.md`](adding-an-engine.md).
+An engine is a record in `config/registry.json`: the install recipe (`pip`, `source`, `brew` or an official release
+`wheel`), the removal recipe, the command that starts it, the address that says it is ready, and the note the list shows.
+A wheel recipe creates an isolated venv, installs the matching official macOS wheel and exposes a CLI shim. oMLX uses
+this path so installation does not depend on Homebrew or the system Command Line Tools version. `engines.py` builds the
+command from the record unless the engine has its own adapter. See [`adding-an-engine.md`](adding-an-engine.md).
 
 ## Memory
 

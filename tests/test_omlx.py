@@ -8,9 +8,10 @@ from llm_hub.config import Engine, Model, load
 
 def engine() -> Engine:
     return Engine(
-        key="omlx", label="oMLX", binary=Path("/opt/homebrew/bin/omlx"),
+        key="omlx", label="oMLX", binary=Path.home() / ".omlx" / "bin" / "omlx",
         ctx_choices=[], prefill_choices=[],
-        install={"kind": "brew", "tap": "jundot/omlx", "formula": "jundot/omlx/omlx"},
+        install={"kind": "wheel", "repo": "jundot/omlx", "package": "omlx",
+                 "venv": "./.omlx/venv", "shim": "~/.omlx/bin/omlx"},
         min_macos="15.0",
     )
 
@@ -59,26 +60,50 @@ def test_opencode_uses_the_omlx_api_model_id(tmp_path):
 def test_shipped_omlx_recipe_and_model_compatibility():
     shipped = load(Path(__file__).resolve().parents[1] / "config" / "registry.json")
     omlx = shipped.engines["omlx"]
-    assert omlx.install == {"kind": "brew", "tap": "jundot/omlx", "formula": "jundot/omlx/omlx"}
-    assert omlx.uninstall == {"kind": "brew", "formula": "jundot/omlx/omlx"}
+    assert omlx.install == {"kind": "wheel", "repo": "jundot/omlx", "package": "omlx",
+                            "venv": "./.omlx/venv", "shim": "~/.omlx/bin/omlx"}
+    assert omlx.uninstall == {"kind": "wheel", "venv": "./.omlx/venv",
+                              "shim": "~/.omlx/bin/omlx"}
     assert omlx.health.endswith("/health") and omlx.ready == "http_ok"
     assert omlx.min_macos == "15.0"
     assert all("omlx" in m.engine_list for m in shipped.models.values() if m.engine == "mlx")
 
 
-def test_brew_recipe_taps_the_repository_before_install(monkeypatch):
+def test_wheel_recipe_installs_into_an_isolated_venv_and_creates_a_shim(monkeypatch, tmp_path):
     calls = []
-    monkeypatch.setattr(components, "homebrew", lambda: "/opt/homebrew/bin/brew")
+    venv = tmp_path / "venv"
+    shim = tmp_path / "bin" / "omlx"
+    monkeypatch.setattr(components, "_release_wheel", lambda repo, package: "https://example.test/omlx.whl")
     monkeypatch.setattr(components, "_run", lambda cmd, log, cwd=None: calls.append(cmd))
     comps = object.__new__(components.Components)
     comps._installed = lambda eng: True
+    eng = engine()
+    eng.install = {"kind": "wheel", "repo": "jundot/omlx", "package": "omlx",
+                   "venv": str(venv), "shim": str(shim)}
 
-    comps._install_engine(engine(), lambda line: None)
+    comps._install_engine(eng, lambda line: None)
 
     assert calls == [
-        ["/opt/homebrew/bin/brew", "tap", "jundot/omlx"],
-        ["/opt/homebrew/bin/brew", "install", "jundot/omlx/omlx"],
+        ["uv", "venv", "--python", str(components.PYTHON), str(venv)],
+        ["uv", "pip", "install", "--python", str(venv / "bin" / "python"), "https://example.test/omlx.whl"],
     ]
+    assert shim.is_symlink() and shim.readlink() == venv / "bin" / "omlx"
+
+
+def test_wheel_recipe_removes_the_shim_and_venv(monkeypatch, tmp_path):
+    venv = tmp_path / "venv"
+    venv.mkdir()
+    shim = tmp_path / "bin" / "omlx"
+    shim.parent.mkdir()
+    shim.symlink_to(venv / "bin" / "omlx")
+    comps = object.__new__(components.Components)
+    eng = engine()
+    eng.uninstall = {"kind": "wheel", "venv": str(venv), "shim": str(shim)}
+
+    comps._uninstall_engine(eng, lambda line: None)
+
+    assert not shim.exists() and not shim.is_symlink()
+    assert not venv.exists()
 
 
 def test_omlx_install_is_refused_before_macos_15(monkeypatch):

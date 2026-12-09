@@ -16,6 +16,7 @@ import sys
 import threading
 import time
 import uuid
+import urllib.request
 from pathlib import Path
 
 from .config import HOME, LOG_DIR, Registry, _expand
@@ -28,6 +29,26 @@ from .storage import atomic_write_json
 # clone, the bundled interpreter inside an application bundle. Never a hard-coded folder.
 PYTHON = Path(sys.executable)
 JOBS_DIR = LOG_DIR / "jobs"
+
+
+def _release_wheel(repo: str, package: str) -> str:
+    """URL of the official macOS wheel matching the Python that runs the panel."""
+    tag = f"cp{sys.version_info.major}{sys.version_info.minor}"
+    request = urllib.request.Request(
+        f"https://api.github.com/repos/{repo}/releases/latest",
+        headers={"Accept": "application/vnd.github+json", "User-Agent": "local-llm-hub"},
+    )
+    with urllib.request.urlopen(request, timeout=30) as response:
+        release = json.load(response)
+    for asset in release.get("assets", []):
+        name = asset.get("name", "")
+        if (name.startswith(f"{package}-") and name.endswith(".whl")
+                and f"-{tag}-{tag}-" in name and "macosx" in name):
+            return asset["browser_download_url"]
+    raise RuntimeError(
+        f"No official {package} wheel was found for Python {sys.version_info.major}.{sys.version_info.minor}. "
+        "Install oMLX from its GitHub release page, then try again."
+    )
 
 
 def _dir_size_gib(p: Path) -> float | None:
@@ -217,6 +238,8 @@ class Components:
         spec = eng.uninstall or {}
         if spec.get("kind") == "folder" and spec.get("path"):
             return _dir_size_gib(_expand(spec["path"]))
+        if spec.get("kind") == "wheel" and spec.get("venv"):
+            return _dir_size_gib(_expand(spec["venv"]))
         return None
 
     def list(self) -> dict:
@@ -347,15 +370,35 @@ class Components:
                     "Press Install Homebrew at the top of the Programs list, then press Install again")
             brew = homebrew() or "brew"
             if spec.get("tap"):
-                _run([brew, "tap", spec["tap"]], log, cwd=HOME)
+                tap = [brew, "tap", spec["tap"]]
+                if spec.get("tap_url"):
+                    tap.append(spec["tap_url"])
+                _run(tap, log, cwd=HOME)
             argv = [brew, "install"] + (["--cask"] if spec.get("cask") else []) + [spec["formula"]]
             _run(argv, log, cwd=HOME)
+        elif kind == "wheel":
+            self._install_wheel(spec, log)
         else:
             raise RuntimeError(f"{eng.label}: the registry names an install kind this panel does not know "
                                f"({kind or 'empty'})")
         if not self._installed(eng):
             raise RuntimeError(f"{eng.label} did not appear at {eng.binary} after installation. "
                                "Check the log above for the step that failed")
+
+    def _install_wheel(self, spec: dict, log) -> None:
+        """Install an official release wheel into an isolated venv and expose its CLI shim."""
+        venv = _expand(spec["venv"])
+        python = venv / "bin" / "python"
+        if not python.exists():
+            _run(["uv", "venv", "--python", str(PYTHON), str(venv)], log, cwd=HOME)
+        wheel = _release_wheel(spec["repo"], spec["package"])
+        _run(["uv", "pip", "install", "--python", str(python), wheel], log, cwd=HOME)
+        shim = _expand(spec["shim"])
+        shim.parent.mkdir(parents=True, exist_ok=True)
+        if shim.exists() or shim.is_symlink():
+            shim.unlink()
+        shim.symlink_to(venv / "bin" / spec.get("binary", spec["package"]))
+        log(f"installed: {shim}")
 
     def _source_folder(self, spec) -> Path:
         return _expand(spec.get("workdir") or f"./cache/{spec['name']}-src")
@@ -427,6 +470,15 @@ class Components:
             if folder.exists():
                 shutil.rmtree(folder)
                 log(f"removed: {folder}")
+        elif kind == "wheel":
+            shim = _expand(spec["shim"])
+            if shim.exists() or shim.is_symlink():
+                shim.unlink()
+                log(f"removed: {shim}")
+            venv = _expand(spec["venv"])
+            if venv.exists():
+                shutil.rmtree(venv)
+                log(f"removed: {venv}")
         else:
             raise RuntimeError(f"{eng.label}: the registry names a removal kind this panel does not know "
                                f"({kind or 'empty'})")

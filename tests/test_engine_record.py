@@ -139,8 +139,8 @@ def test_malformed_component_ids_are_refused_without_raising():
 def test_install_kinds_in_the_shipped_registry_are_known():
     """Every engine that ships has a recipe this panel can run, and a binary to look for."""
     shipped = load(Path(__file__).resolve().parents[1] / "config" / "registry.json")
-    known_install = {"pip", "source", "brew"}
-    known_uninstall = {"pip", "folder", "brew"}
+    known_install = {"pip", "source", "brew", "wheel"}
+    known_uninstall = {"pip", "folder", "brew", "wheel"}
     assert shipped.engines, "the registry ships no engines"
     for key, eng in shipped.engines.items():
         assert eng.binary, f"{key}: no binary"
@@ -260,10 +260,10 @@ def test_a_data_folder_learns_which_engines_a_model_runs_on(tmp_path, monkeypatc
     reg = config_mod.load(as_the_panels_own_registry(monkeypatch, data))
     model = reg.models["ornith-4bit"]
     assert "mlx-lm" in model.engine_list
-    # what the data folder said stays as it was said, and a model it does not have is not added
+    # What the data folder said stays as it was said, and new shipped models are added to its catalog.
     assert model.notes == "mine"
     assert model.path == tmp_path / "model"
-    assert "groot-19b-a3b-optiq4" not in reg.models
+    assert "groot-19b-a3b-optiq4" in reg.models
 
 
 def test_a_file_handed_in_is_read_as_it_is(tmp_path, monkeypatch):

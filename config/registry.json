@@ -148,19 +148,22 @@
     },
     "omlx": {
       "label": "oMLX (continuous batching, SSD cache)",
-      "binary": "/opt/homebrew/bin/omlx",
+      "binary": "~/.omlx/bin/omlx",
       "install": {
-        "kind": "brew",
-        "tap": "jundot/omlx",
-        "formula": "jundot/omlx/omlx"
+        "kind": "wheel",
+        "repo": "jundot/omlx",
+        "package": "omlx",
+        "venv": "./.omlx/venv",
+        "shim": "~/.omlx/bin/omlx"
       },
       "uninstall": {
-        "kind": "brew",
-        "formula": "jundot/omlx/omlx"
+        "kind": "wheel",
+        "venv": "./.omlx/venv",
+        "shim": "~/.omlx/bin/omlx"
       },
       "health": "http://127.0.0.1:{port}/health",
       "ready": "http_ok",
-      "note": "oMLX from Homebrew; continuous batching and tiered KV cache (requires macOS 15+)",
+      "note": "oMLX from the official release wheel; continuous batching and tiered KV cache (requires macOS 15+)",
       "experimental": true,
       "min_macos": "15.0",
       "ctx_choices": [],
