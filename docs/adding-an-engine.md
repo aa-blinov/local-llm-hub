@@ -33,8 +33,8 @@ That is enough for Install, Remove, Start, Stop, the log, the state, the context
 | --- | --- |
 | `label` | the name a person reads in the list |
 | `binary` | the program the launcher runs. A path starting with `./` is inside the data folder, so an installed application keeps it in Application Support |
-| `install` | how the program gets here. `{"kind": "pip", "spec": "name==version", "packages": [...]}` runs `uv pip install` into the panel's own Python; `{"kind": "source", "repo": "...", "commit": "<full commit>", "target": "...", "cmake": [...], "copy_to": "..."}` fetches and builds one commit; `{"kind": "brew", "tap": "owner/tap", "tap_url": "https://...", "formula": "owner/tap/name"}` (and `"cask": true`) taps and installs a Homebrew program; `{"kind": "wheel", "repo": "owner/repo", "package": "name", "venv": "./.engine/venv", "shim": "~/.engine/bin/name"}` installs an official release wheel into an isolated venv |
-| `uninstall` | how it leaves. `{"kind": "pip", "packages": [...]}`, `{"kind": "brew", "formula": "..."}`, `{"kind": "folder", "path": "..."}` or `{"kind": "wheel", "venv": "./.engine/venv", "shim": "~/.engine/bin/name"}` |
+| `install` | how the program gets here. `{"kind": "pip", "spec": "name==version", "packages": [...]}` runs `uv pip install` into the panel's own Python; `{"kind": "source", "repo": "...", "commit": "<full commit>", "target": "...", "cmake": [...], "copy_to": "..."}` fetches and builds one commit; `{"kind": "brew", "tap": "owner/tap", "tap_url": "https://...", "formula": "owner/tap/name"}` (and `"cask": true`) taps and installs a Homebrew program; `{"kind": "wheel", "repo": "owner/repo", "package": "name", "venv": "./.engine/venv", "shim": "~/.engine/bin/name"}` installs an official release wheel into an isolated venv; `{"kind": "installer", "url": "https://.../install.sh"}` downloads and runs the project's official shell installer |
+| `uninstall` | how it leaves. `{"kind": "pip", "packages": [...]}`, `{"kind": "brew", "formula": "..."}`, `{"kind": "folder", "path": "..."}`, `{"kind": "paths", "paths": ["~/.local/share/name", "~/.local/bin/name"]}` or `{"kind": "wheel", "venv": "./.engine/venv", "shim": "~/.engine/bin/name"}` |
 | `launch` | the command. Placeholders `{binary}`, `{port}`, `{ctx}`, `{model}`, `{prefill}`, `{model_key}`, `{kv_bits}`, `{ngl}` |
 | `health` | the address that answers once the server is up. `{port}` is filled in |
 | `ready` | how to read that answer: `status_ok` (a `status` word), `model_ready` (the MLX server's `model_ready`), `http_ok` (any answer at all) |
@@ -78,7 +78,8 @@ latest official wheel matching the Python that runs the panel:
   "repo": "jundot/omlx",
   "package": "omlx",
   "venv": "./.omlx/venv",
-  "shim": "~/.omlx/bin/omlx"
+  "shim": "~/.omlx/bin/omlx",
+  "extra_packages": ["xgrammar==0.2.9", "apache-tvm-ffi==0.1.11"]
 },
 "uninstall": {
   "kind": "wheel",
@@ -89,9 +90,10 @@ latest official wheel matching the Python that runs the panel:
 
 The venv and shim use the same path rules as `binary`: `./` is inside the data folder and `~` is the
 user's home folder. The installer creates the venv with the panel's interpreter, installs the wheel
-with `uv pip`, then links the shim to the venv's CLI. Removal deletes the shim and venv. If the
-latest release has no wheel for the panel's Python ABI, the job fails with an instruction instead of
-falling back to an unverified package.
+with `uv pip`, installs any `extra_packages` with `--no-deps` (oMLX's grammar extra needs xgrammar and
+apache-tvm-ffi while carrying its own torch stub), then links the shim to the venv's CLI. Removal
+deletes the shim and venv. If the latest release has no wheel for the panel's Python ABI, the job
+fails with an instruction instead of falling back to an unverified package.
 
 ## The models of an engine
 

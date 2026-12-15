@@ -115,6 +115,7 @@ class Model:
     simple: dict | None = None  # optional block for the Simple view: size, about, recommended
     sampling: dict | None = None  # {'default': mode, 'modes': {mode: {temperature, top_p, top_k, presence_penalty}}}
     memory: dict | None = None  # measured overhead per context length: {'overhead_gib': {ctx: GiB}}
+    engine_settings: dict | None = None  # per-engine file settings, e.g. {'omlx': {'trust_remote_code': True}}
     # Every engine that can run these files. An MLX 4-bit folder runs on the MLX server, on mlx-lm
     # and on any other engine that reads the same format; a GGUF runs on llama.cpp only. Empty means
     # "just `engine`", so a record from an older version keeps working.
@@ -279,7 +280,7 @@ ENGINE_FIELDS = ("label", "binary", "ctx_choices", "prefill_choices", "note", "i
 
 # The same for a model: which engines can run its files, and the notes and defaults that come with
 # the record. A path, a found folder and a person's own model are never touched.
-MODEL_FIELDS = ("label", "engines", "simple", "sampling", "memory", "notes")
+MODEL_FIELDS = ("label", "engines", "simple", "sampling", "memory", "engine_settings", "notes")
 
 
 def _merge_models(data: dict, shipped: dict) -> None:
@@ -353,7 +354,8 @@ def load(path: Path = REGISTRY_PATH, user_path: Path = USER_MODELS_PATH) -> Regi
         base[k] = Model(k, v["label"], v["engine"], v.get("repo"), _expand(v.get("path")),
                         _expand(v.get("mmproj")), v.get("notes", ""),
                         simple=v.get("simple"), sampling=v.get("sampling"),
-                        memory=v.get("memory"), engines=list(v.get("engines") or []))
+                        memory=v.get("memory"), engine_settings=v.get("engine_settings"),
+                        engines=list(v.get("engines") or []))
     for item in load_user_models(user_path):
         if item.get("engine") in engines and item.get("key") and item.get("repo"):
             base[item["key"]] = Model(item["key"], item.get("label", item["key"]), item["engine"],

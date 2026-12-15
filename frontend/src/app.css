@@ -17,6 +17,7 @@ html, body { height: 100%; margin: 0; background: var(--ui-bg); color: var(--ui-
    kit's body step, 0.875rem. */
 body { font-size: 0.875rem; overflow: hidden; }
 #app { display: flex; height: 100vh; }
+.content-column { flex: 1; min-width: 0; display: flex; flex-direction: column; height: 100vh; }
 [hidden] { display: none !important; }
 
 /* ---- The panel's type, in the kit's steps --------------------------------------------------- */
@@ -70,7 +71,12 @@ html[data-shell="electron"] .sidebar button { -webkit-app-region: no-drag; }
    - 4 px (`--ui-space-tight`) for the hint that explains the line just above it;
    A page is a stack of sections with 24 px between them, each section a grid of cards 16 px apart.
    A block no longer asks for 12 here and 16 there: the gap belongs to the pair, not to the element. */
-main { flex: 1; min-width: 0; height: 100vh; padding: var(--ui-space-comfortable); overflow: auto; }
+main { flex: 1; min-width: 0; min-height: 0; padding: var(--ui-space-comfortable); overflow: auto; }
+
+/* In the window the top bar belongs to the drag region; its controls stay clickable. */
+html[data-shell="electron"] .topbar { -webkit-app-region: drag; }
+html[data-shell="electron"] .topbar button,
+html[data-shell="electron"] .topbar [role="dialog"] { -webkit-app-region: no-drag; }
 .panel-title { margin: 0 0 var(--ui-space-comfortable); }
 /* A card header with its own action: the title on the left, the action in the same right corner as
    every other action in the panel, and the two on one line. */
@@ -87,10 +93,12 @@ main { flex: 1; min-width: 0; height: 100vh; padding: var(--ui-space-comfortable
 .check { display: flex; align-items: center; color: var(--ui-ink); margin: var(--ui-space-comfortable) 0 0; }
 /* The program log fills its card and its card fills the column: the log is the block a person
    scrolls in Diagnostics, so it runs to the bottom of the section instead of stopping after one
-   line. The card takes the height of the row, and the pre takes what is left of the card. */
+   line. The slot is positioned so the log text cannot dictate the height of the grid row:
+   the row follows the other diagnostics cards, and the log card fills that height. */
 .diag-grid { align-items: stretch; }
-.logpanel { display: flex; flex-direction: column; }
-.logpanel pre { flex: 1; min-height: 10rem; }
+.logpanel-slot { position: relative; min-height: 26rem; }
+.logpanel { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.logpanel pre { flex: 1; min-height: 0; overflow: auto; }
 /* Nothing written yet: the sentence stands in for the lines, in the colour of a hint, and stops
    looking like a frame that failed to load. */
 .logpanel pre.empty { color: var(--ui-ink-soft); }
@@ -128,7 +136,9 @@ main { flex: 1; min-width: 0; height: 100vh; padding: var(--ui-space-comfortable
 .num { width: var(--ui-control-touch); height: var(--ui-control-touch); border-radius: 50%; border: 1px solid var(--ui-line);
   display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 0.875rem; background: var(--ui-bg); }
 .step.done .num { background: var(--ui-success-text); color: var(--ui-bg); border-color: var(--ui-success-text); }
-.step-head { display: flex; align-items: center; gap: var(--ui-space-comfortable); flex-wrap: wrap; }
+.step-head { display: flex; align-items: center; gap: var(--ui-space-comfortable); flex-wrap: nowrap; }
+.step-head > h2, .step-head > .rounded-full, .step-head > button { flex: none; }
+.step-summary { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .step h2 { margin: 0 0 var(--ui-space-tight); }
 /* A heading that is read but not seen: the view has a name even when the screen shows steps only. */
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
@@ -169,6 +179,18 @@ pre.code { white-space: pre; padding: var(--ui-space-base) var(--ui-space-comfor
 .answer p { margin: 0 0 var(--ui-space-base); }
 .answer h4 { margin: var(--ui-space-comfortable) 0 var(--ui-space-snug); font-weight: 600; }
 .answer li { margin-left: var(--ui-space-roomy); }
+.chat-answer { min-height: 5rem; margin-top: 0; }
+.chat-stat { min-height: 1.5em; }
+.chat-note { margin-top: var(--ui-space-comfortable); }
+
+/* Settings: sections switch through tabs, so each page stays short. */
+.settings-message { min-height: 1.5em; }
+.chart-rss { min-height: 10rem; }
+.chart-mem { min-height: 12.5rem; }
+.swap-slot { min-height: 3.5rem; }
+.hist-list { max-height: 18rem; overflow-y: auto; }
+.hist-list .hist-row:last-child { border-bottom: 0; }
+.settings-save .split-actions { margin-top: 0; }
 
 /* The kit's description list gives its terms 35 percent of the row. The panel's terms are longer
    sentences ("Automatic restarts (10 min)" measures 208 px), so the term column is wide enough for
@@ -192,6 +214,10 @@ pre.code { white-space: pre; padding: var(--ui-space-base) var(--ui-space-comfor
   main { height: auto; }
 }
 
+@media (max-width: 900px) {
+  .content-column { height: auto; }
+}
+
 .side-theme { width: 100%; text-align: left; }
 
 /* Narrow widths: the sidebar becomes the top bar. */
@@ -207,6 +233,8 @@ pre.code { white-space: pre; padding: var(--ui-space-base) var(--ui-space-comfor
   main { height: auto; }
 }
 @media (max-width: 640px) {
+  .step-head { flex-wrap: wrap; }
+  .step-summary { flex-basis: 100%; white-space: normal; overflow: visible; }
   .brand { white-space: nowrap; font-size: 0.875rem; }
   .side-foot { gap: var(--ui-space-snug); }
   .runinfo { flex: 1 1 auto; order: 1; }

@@ -70,11 +70,30 @@ export const folders = writable({ dirs: [], found: [] });
 export const userModels = writable([]);
 
 // ---- option builders (the old fillModels / fillCtx / fillPrefill / fillModes) ----
+// Downloaded models first, with the state in the label so a closed field and an open list both say it.
+const modelOptionsFrom = (entries) => entries
+  .sort(([, a], [, b]) => Number(!!b.exists) - Number(!!a.exists))
+  .map(([value, info]) => ({
+    value,
+    label: `${info.label} — ${info.exists ? 'downloaded' : 'not downloaded'}`,
+    downloaded: !!info.exists,
+  }));
+
+// The model to select when the list opens: keep the saved one when it is on disk, otherwise pick
+// the first downloaded one, and only fall back to the saved/first entry when nothing is downloaded.
+function preferredModel(options, wanted, c) {
+  const saved = options.find((o) => o.value === wanted);
+  if (saved && c.models[wanted] && c.models[wanted].exists) return wanted;
+  const downloaded = options.find((o) => c.models[o.value] && c.models[o.value].exists);
+  if (downloaded) return downloaded.value;
+  if (saved) return wanted;
+  return options[0] ? options[0].value : '';
+}
+
 export const modelsForEngine = (c, engineKey) => {
   if (!c) return [];
-  return Object.entries(c.models)
-    .filter(([, info]) => (info.engines || [info.engine]).includes(engineKey))
-    .map(([k, info]) => ({ value: k, label: info.label + (info.exists ? '' : ' (not downloaded)') }));
+  return modelOptionsFrom(Object.entries(c.models)
+    .filter(([, info]) => (info.engines || [info.engine]).includes(engineKey)));
 };
 
 export const engineOptions = (c) => {
@@ -83,14 +102,22 @@ export const engineOptions = (c) => {
     .map(([k, e]) => ({ value: k, label: e.label + (e.binary_ok ? '' : ' (not installed)') }));
 };
 
+// Context choices come from the engine for servers that expose a list, or from the model's
+// measured profile when the engine manages context itself (Qwen 4 on oMLX).
+export function contextChoices(c, engineKey, modelKey) {
+  const e = c && c.engines ? c.engines[engineKey] : null;
+  if (e && (e.ctx_choices || []).length) return e.ctx_choices;
+  const m = c && c.models ? c.models[modelKey] : null;
+  return (m && m.ctx_choices) || [];
+}
+
 // The modes the old panel offered: the presets only. With nothing running, the first one is selected.
 export const presetOptions = (c) => (c ? Object.entries(c.presets).map(([k, p]) => ({ value: k, label: p.label })) : []);
 
 export const simpleModelOptions = (c) => {
   if (!c) return [];
-  return Object.entries(c.models)
-    .filter(([, info]) => info.simple || info.exists)
-    .map(([k, info]) => ({ value: k, label: info.label }));
+  return modelOptionsFrom(Object.entries(c.models)
+    .filter(([, info]) => info.simple || info.exists));
 };
 
 export const purposeOptions = Object.entries({
@@ -117,24 +144,30 @@ export function refreshSimpleModes(resetToDefault) {
 // ---- catalog ----
 function initFromCatalog(c) {
   const d = c.default || {};
-  const engineKey = (c.models[d.model] || {}).engine || Object.keys(c.engines)[0];
+  // If the default model is not on disk, open the first engine/model that is downloaded.
+  const savedModel = c.models[d.model];
+  const downloadedEntry = Object.entries(c.models).find(([, info]) => info.exists);
+  const engineKey = savedModel && savedModel.exists
+    ? savedModel.engine
+    : (downloadedEntry && c.engines[downloadedEntry[1].engine] ? downloadedEntry[1].engine
+      : ((savedModel || {}).engine || Object.keys(c.engines)[0]));
   const engineModels = modelsForEngine(c, engineKey);
   const e = c.engines[engineKey];
+  const chosenModel = preferredModel(engineModels, d.model, c);
+  const choices = contextChoices(c, engineKey, chosenModel);
   adv.update((v) => ({
     ...v,
     preset: '',
     engine: engineKey,
-    // A <select> shows its first option when the wanted value is not in the list.
-    model: engineModels.some((o) => o.value === d.model) ? d.model : (engineModels[0] ? engineModels[0].value : ''),
-    ctx: (e.ctx_choices || []).includes(d.ctx) ? String(d.ctx) : (e.ctx_choices && e.ctx_choices.length ? String(e.ctx_choices[0]) : ''),
+    model: chosenModel,
+    ctx: choices.includes(d.ctx) ? String(d.ctx) : (choices.length ? String(choices[0]) : ''),
     prefill: (e.prefill_choices || []).includes(d.prefill) ? String(d.prefill) : (e.prefill_choices && e.prefill_choices.length ? String(e.prefill_choices[0]) : ''),
     apc: d.apc !== false,
     apcmem: d.apc_mem_gb || 6,
+    ctxTouched: false,
   }));
-  // Simple view: keep the saved model when the list offers it, else the first one.
   const opts = simpleModelOptions(c);
-  const keep = opts.some((o) => o.value === d.model) ? d.model : (opts[0] ? opts[0].value : '');
-  simp.update((v) => ({ ...v, model: keep, preset: 'chat' }));
+  simp.update((v) => ({ ...v, model: preferredModel(opts, d.model, c), preset: 'chat' }));
   refreshSimpleModes();
   refreshPreflight();
   refreshCtxAdvice();
@@ -154,11 +187,10 @@ export async function ensureCatalog() {
 }
 
 // ---- context advice ----
-// The KV compression choice changes the memory estimate, so the checks send it
-// too (MLX only).
+// The engine and, for MLX, the KV compression choice are part of the memory estimate.
 export function kvQuery() {
   const a = get(adv);
-  return a.kvbits && a.engine === 'mlx' ? `&kv_bits=${a.kvbits}` : '';
+  return `${a.engine ? `&engine=${encodeURIComponent(a.engine)}` : ''}${a.kvbits && a.engine === 'mlx' ? `&kv_bits=${a.kvbits}` : ''}`;
 }
 
 // Context advice from this Mac's total memory. Until the user picks a context,
@@ -166,12 +198,13 @@ export function kvQuery() {
 export async function refreshCtxAdvice() {
   const a = get(adv);
   const key = a.model;
-  if (!key || a.engine !== 'mlx') { ctxAdviced.set(''); return; }
   const c = get(catalog);
-  if (!c || !c.models[key]) return;
+  if (!key || !c || !c.models[key]) { ctxAdviced.set(''); return; }
+  if (!contextChoices(c, a.engine, key).length) { ctxAdviced.set(''); return; }
   const result = await getContextAdvice(key, kvQuery());
-  const text = !result || !result.ok ? (result && result.message) || ''
-    : `${result.message} Reading step ${result.prefill}, prefix cache ${result.apc_mem_gb} GB.`;
+  const mlxNote = a.engine === 'mlx' && result && result.ok
+    ? ` Reading step ${result.prefill}, prefix cache ${result.apc_mem_gb} GB.` : '';
+  const text = !result || !result.ok ? (result && result.message) || '' : result.message + mlxNote;
   ctxAdviced.set(text);
   if (!a.ctxTouched && result && result.ok && result.ctx) {
     adv.update((v) => ({ ...v, ctx: String(result.ctx) }));
@@ -233,19 +266,20 @@ export function setAdvEngine(key) {
     // Remember where we were before leaving this program.
     if (v.engine && v.engine !== key) perEngine[v.engine] = { ...v };
     const kept = perEngine[key];
-    const wanted = (choice) => (e[choice] || []).map(String);
     const keepModel = models.some((o) => o.value === v.model) ? v.model
       : (kept && models.some((o) => o.value === kept.model) ? kept.model : (models[0] ? models[0].value : ''));
-    const ctxOk = wanted('ctx_choices').includes(String(v.ctx)) && String(v.ctx) !== '';
-    const keepCtx = ctxOk ? v.ctx
-      : (kept && wanted('ctx_choices').includes(String(kept.ctx)) ? kept.ctx : first(e.ctx_choices));
-    const prefillOk = wanted('prefill_choices').includes(String(v.prefill)) && String(v.prefill) !== '';
+    const choices = contextChoices(c, key, keepModel).map(String);
+    const keepCtx = choices.includes(String(v.ctx)) && String(v.ctx) !== '' ? v.ctx
+      : (kept && choices.includes(String(kept.ctx)) && String(kept.ctx) !== '' ? kept.ctx
+        : (choices.length ? choices[0] : ''));
+    const prefillOk = (e.prefill_choices || []).map(String).includes(String(v.prefill)) && String(v.prefill) !== '';
     const keepPrefill = prefillOk ? v.prefill
-      : (kept && wanted('prefill_choices').includes(String(kept.prefill)) ? kept.prefill : first(e.prefill_choices));
+      : (kept && (e.prefill_choices || []).map(String).includes(String(kept.prefill)) ? kept.prefill : first(e.prefill_choices));
     const cache = kept && e.key === 'mlx'
-      ? { apc: kept.apc, apcmem: kept.apcmem, kvbits: kept.kvbits, ctxTouched: kept.ctxTouched }
-      : { apc: v.apc, apcmem: v.apcmem, kvbits: v.kvbits, ctxTouched: v.ctxTouched };
-    return { ...v, engine: key, model: keepModel, ctx: keepCtx, prefill: keepPrefill, ...cache };
+      ? { apc: kept.apc, apcmem: kept.apcmem, kvbits: kept.kvbits }
+      : { apc: v.apc, apcmem: v.apcmem, kvbits: v.kvbits };
+    return { ...v, engine: key, model: keepModel, ctx: keepCtx, prefill: keepPrefill,
+      ctxTouched: kept ? !!kept.ctxTouched : false, ...cache };
   });
   refreshPreflight();
   refreshCtxAdvice();
@@ -277,18 +311,19 @@ export function applyPreset(key) {
   adv.update((v) => {
     const e = c.engines[engineKey];
     const first = (list) => String(list && list.length ? list[0] : '');
+    const models = modelsForEngine(c, engineKey);
+    const model = models.some((o) => o.value === p.model) ? p.model : (models[0] ? models[0].value : '');
+    const choices = contextChoices(c, engineKey, model);
     return {
       ...v,
       preset: key,
       engine: engineKey,
-      model: modelsForEngine(c, engineKey).some((o) => o.value === p.model)
-        ? p.model
-        : (modelsForEngine(c, engineKey)[0] ? modelsForEngine(c, engineKey)[0].value : ''),
-      ctx: (e.ctx_choices || []).includes(p.ctx) ? String(p.ctx) : first(e.ctx_choices),
+      model,
+      ctx: choices.includes(p.ctx) ? String(p.ctx) : (choices.length ? String(choices[0]) : ''),
       prefill: (e.prefill_choices || []).includes(p.prefill) ? String(p.prefill) : first(e.prefill_choices),
       apc: p.apc !== false,
       apcmem: p.apc_mem_gb || v.apcmem,
-      ctxTouched: v.ctxTouched,
+      ctxTouched: true,
     };
   });
   refreshCtxAdvice();
@@ -455,6 +490,50 @@ export async function stopEngineAction() {
   actMsg.set(r.ok ? 'Stopped.' : 'Could not stop. Check the log.');
   say(r.ok ? 'The assistant is stopped.' : 'Could not stop. Check the program log.');
   refreshStatus();
+}
+
+// Quick actions of the top-bar running control: stop, or switch to a downloaded model.
+export async function quickStopModel() {
+  const r = await stopEngine();
+  if (!r.ok) toast({ description: friendly(r.error || 'Could not stop the running model.'), tone: 'danger' });
+  else toast({ description: 'The assistant is stopped.' });
+  refreshStatus();
+  return !!(r && r.ok);
+}
+
+export async function quickStartModel(key) {
+  const c = get(catalog);
+  const info = c && c.models ? c.models[key] : null;
+  if (!info) return false;
+  const current = get(status);
+  if (current && current.running) {
+    const stopped = await stopEngine();
+    if (!stopped.ok) {
+      toast({ description: friendly(stopped.error || 'Could not stop the running model.'), tone: 'danger' });
+      refreshStatus();
+      return false;
+    }
+  }
+  const engineKey = info.engine;
+  const choices = contextChoices(c, engineKey, key).map(Number);
+  const a = get(adv);
+  let ctx = null;
+  if (a.model === key && a.engine === engineKey && a.ctx !== '' && choices.includes(+a.ctx)) ctx = +a.ctx;
+  else if (choices.length) {
+    const preferred = Number((c.default || {}).ctx);
+    ctx = choices.includes(preferred) ? preferred : choices[0];
+  }
+  const body = { model: key, engine: engineKey };
+  if (ctx != null) body.ctx = ctx;
+  const r = await startEngine(body);
+  if (!r.ok) {
+    toast({ description: friendly(r.error), tone: 'danger' });
+    refreshStatus();
+    return false;
+  }
+  toast({ description: `Starting ${info.label}…` });
+  refreshStatus();
+  return true;
 }
 
 export async function clearCacheAction() {

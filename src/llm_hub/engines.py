@@ -12,6 +12,7 @@ import urllib.request
 from pathlib import Path
 
 from .config import APC_DIR, OMLX_DIR, Engine, Model
+from .storage import atomic_write_json
 
 
 def binary_path(engine: Engine) -> Path:
@@ -36,6 +37,9 @@ class Adapter:
     def __init__(self, engine: Engine, port: int):
         self.engine = engine
         self.port = port
+
+    def prepare(self, model: Model, opts: dict) -> None:
+        """Write settings the engine reads from a file before it is launched."""
 
     def build_command(self, model: Model, opts: dict) -> tuple[list[str], dict]:
         raise NotImplementedError
@@ -149,6 +153,41 @@ class OMLXAdapter(Adapter):
                     return f"{parts[0]}--{'--'.join(parts[1:])}"
         return resolved.name
 
+    def prepare(self, model, opts):
+        """Put the model's oMLX settings in the panel's own oMLX profile.
+
+        oMLX reads per-model options from model_settings.json under --base-path. The panel runs
+        oMLX with an isolated base-path, so the settings a person made in oMLX's own window
+        (~/.omlx) never reach it: trust_remote_code, SSD offload and the chosen context have to
+        be written here before the server starts.
+        """
+        wanted = dict((model.engine_settings or {}).get("omlx") or {})
+        if opts.get("ctx"):
+            wanted["max_context_window"] = int(opts["ctx"])
+        if not wanted:
+            return
+        path = OMLX_DIR / "model_settings.json"
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            data = {}
+        if not isinstance(data, dict):
+            data = {}
+        if not isinstance(data.get("models"), dict):
+            data["models"] = {}
+        try:
+            version = int(data.get("version", 4))
+        except (TypeError, ValueError):
+            version = 4
+        data["version"] = max(version, 4)
+        model_id = self.api_model_id(model)
+        entry = data["models"].get(model_id)
+        if not isinstance(entry, dict):
+            entry = {}
+        entry.update(wanted)
+        data["models"][model_id] = entry
+        atomic_write_json(path, data)
+
     def build_command(self, model, opts):
         resolved = self.model_dir(model)
         argv = [
@@ -171,6 +210,25 @@ class OMLXAdapter(Adapter):
 
     def chat_model_id(self, model, loaded):
         return loaded or self.api_model_id(model)
+
+
+class StrataAdapter(Adapter):
+    """Strata Terminal: serve a prepared launch profile in the foreground on the hub's port."""
+
+    def build_command(self, model, opts):
+        settings = (model.engine_settings or {}).get("strata") or {}
+        profile = Path(os.path.expanduser(str(settings.get("profile") or "")))
+        argv = [
+            str(binary_path(self.engine)), "serve",
+            "--profile", str(profile),
+            "--host", "127.0.0.1", "--port", str(self.port),
+            "--quiet",
+        ]
+        return argv, dict(os.environ)
+
+    def chat_model_id(self, model, loaded):
+        settings = (model.engine_settings or {}).get("strata") or {}
+        return loaded or settings.get("model_id") or model.key
 
 
 class GenericAdapter(Adapter):
@@ -210,7 +268,7 @@ class GenericAdapter(Adapter):
         return self.engine.health.format(port=self.port)
 
 
-ADAPTERS = {"mlx": MLXAdapter, "llamacpp": LlamaCppAdapter, "omlx": OMLXAdapter}
+ADAPTERS = {"mlx": MLXAdapter, "llamacpp": LlamaCppAdapter, "omlx": OMLXAdapter, "strata": StrataAdapter}
 
 
 def make_adapter(engine: Engine, port: int) -> Adapter:

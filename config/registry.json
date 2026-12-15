@@ -154,7 +154,11 @@
         "repo": "jundot/omlx",
         "package": "omlx",
         "venv": "./.omlx/venv",
-        "shim": "~/.omlx/bin/omlx"
+        "shim": "~/.omlx/bin/omlx",
+        "extra_packages": [
+          "xgrammar==0.2.9",
+          "apache-tvm-ffi==0.1.11"
+        ]
       },
       "uninstall": {
         "kind": "wheel",
@@ -164,6 +168,28 @@
       "health": "http://127.0.0.1:{port}/health",
       "ready": "http_ok",
       "note": "oMLX from the official release wheel; continuous batching and tiered KV cache (requires macOS 15+)",
+      "experimental": true,
+      "min_macos": "15.0",
+      "ctx_choices": [],
+      "prefill_choices": []
+    },
+    "strata": {
+      "label": "Strata (Metal, SSD expert streaming)",
+      "binary": "~/.local/bin/strata",
+      "install": {
+        "kind": "installer",
+        "url": "https://github.com/Niko1221/Strata/releases/latest/download/install.sh"
+      },
+      "uninstall": {
+        "kind": "paths",
+        "paths": [
+          "~/.local/share/strata",
+          "~/.local/bin/strata"
+        ]
+      },
+      "health": "http://127.0.0.1:{port}/health",
+      "ready": "status_ok",
+      "note": "Strata Terminal: Metal inference with SSD expert streaming. Prepare models with strata launch.",
       "experimental": true,
       "min_macos": "15.0",
       "ctx_choices": [],
@@ -264,7 +290,7 @@
       "engine": "omlx",
       "repo": "mlx-community/Qwen4-35B-A3B-oQ4e-mtp",
       "path": "~/.omlx/models/Qwen4-35B-A3B-oQ4e-mtp",
-      "notes": "32.8 GiB download; about 20.9 GiB resident with SSD N-gram offload. 1M native context, 192k verified on a 48 GB Mac. Enable Trust Remote Code in oMLX.",
+      "notes": "32.8 GiB download; about 20.9 GiB resident with SSD N-gram offload. 1M native context, 192k verified on a 48 GB Mac. The panel enables Trust Remote Code in oMLX.",
       "simple": {
         "size": "≈33 GiB download, ≈21 GiB resident",
         "size_gib": 32.8,
@@ -321,8 +347,57 @@
           "524288": 36.4
         }
       },
+      "engine_settings": {
+        "omlx": {
+          "qwen4_ple_ssd_offload": true,
+          "mtp_enabled": true,
+          "trust_remote_code": true,
+          "turboquant_kv_enabled": false,
+          "enable_thinking": false,
+          "temperature": 0.7,
+          "top_p": 0.95
+        }
+      },
       "engines": [
         "omlx"
+      ]
+    },
+    "qwen4-35b-a3b-strata-compact": {
+      "label": "Qwen 4 35B-A3B, Strata Compact v3 (256k)",
+      "engine": "strata",
+      "path": "~/.local/share/strata/Strata-data/models/qwen4-35b-a3b/Qwen4-35B-A3B-Compact.strata",
+      "notes": "Strata Compact v3 with 256k context and SSD expert streaming, prepared with Strata Terminal (strata launch). Manage and update it in Strata.",
+      "simple": {
+        "size": "≈27 GiB Strata download",
+        "size_gib": 15.3,
+        "about": "Compact v3 Qwen 4 on Strata: SSD expert streaming for a 48 GB Mac, 256k conversation.",
+        "speed": "Strata Terminal: Metal with SSD expert streaming."
+      },
+      "sampling": {
+        "default": "general",
+        "modes": {
+          "general": {
+            "label": "Best for this model (temp 0.7, top-p 0.95)",
+            "temperature": 0.7,
+            "top_p": 0.95
+          }
+        }
+      },
+      "memory": {
+        "weights_gib": 15.3,
+        "kv_bytes_per_token": 10560,
+        "context_choices": [
+          262144
+        ]
+      },
+      "engine_settings": {
+        "strata": {
+          "profile": "~/.local/state/strata/launch/compact-256k.json",
+          "model_id": "qwen4-35b-a3b-compact"
+        }
+      },
+      "engines": [
+        "strata"
       ]
     },
     "groot-19b-a3b-optiq4": {

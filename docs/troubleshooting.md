@@ -60,11 +60,13 @@ If the model is still missing:
 
 ## Qwen 4 does not start
 
-Qwen 4 requires oMLX on macOS 15+ and **Trust Remote Code** in oMLX settings. Use the shipped repository and keep SSD N-gram offload enabled.
+Qwen 4 requires oMLX on macOS 15+ and **Trust Remote Code** enabled for the model. The panel writes that flag, SSD N-gram offload, MTP and the selected context into its own oMLX profile before every start, so enabling Trust Remote Code in the separate oMLX window does not affect models launched by the panel.
 
 On a 48 GB Mac, select **196,608 tokens (192k)**. The 512k and 1M values are not the verified everyday configuration. If the load reaches the memory limit, lower the context and close other memory-heavy applications.
 
-Check `~/.omlx/model_settings.json` for the Qwen 4 profile. The panel's own logs are in its data folder; oMLX may also write logs under `~/.omlx/`.
+If an HTTP 409 says the model is unavailable after a load failure, the panel's cached oMLX profile still has `trust_remote_code: false` (for example after an update). Restart the model from the panel so the registry settings are written again. The active profile is inside the data folder, in `cache/omlx/model_settings.json`; the panel's logs are in its data folder too.
+
+If the log reports a missing `xgrammar` package, the oMLX environment predates the grammar extra in the install recipe. Reinstall oMLX from **Programs and models** so the panel adds `xgrammar==0.2.9` and `apache-tvm-ffi==0.1.11` to its isolated environment.
 
 ## The model is installed but Start says it does not fit
 

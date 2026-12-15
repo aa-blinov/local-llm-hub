@@ -4,6 +4,47 @@ All notable changes. Newest versions first, in the Keep a Changelog format.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-16
+
+### Added
+
+- A top-bar running control shows the current assistant state and model, with a popover to stop it,
+  inspect program/context/uptime, switch to another downloaded model or jump to Programs and models
+  or Settings.
+- Strata Terminal is an engine in the registry: the panel runs a prepared Strata launch profile in
+  the foreground on its own port, and the Qwen 4 Compact v3 Strata model is listed beside the oMLX
+  build so the two can be switched from the top bar.
+- The bundled monos-ui vendor copy is updated to 3.8.4 (commit 39d5888).
+- The application-specific component wrappers are gone: confirmation prompts use the kit's
+  `AlertDialog`, and the top-bar running control is composed directly from `Popover`, `Button`,
+  `Badge`, `Icon` and `DescriptionList` with utility classes instead of custom CSS classes.
+
+### Changed
+
+- Settings is rebuilt as four focused tabs - Launch, Status, General and Diagnostics - with a
+  model/runtime pair and a single Run card, clear status and memory cards, grouped general settings
+  with one save bar, and diagnostics whose answer check and history stay beside the bounded log.
+  The conversation length list also follows the model profile when the engine manages context itself,
+  so Qwen 4 on oMLX shows and starts with the chosen 32k-1M context.
+- Model lists put downloaded models first and mark every entry as downloaded or not downloaded;
+  the initial selection prefers a downloaded model instead of an unloaded default.
+
+### Fixed
+
+- Qwen 4 starts in the panel's oMLX profile: required per-model settings such as `trust_remote_code`,
+  SSD N-gram offload, MTP and the selected context length are written to the isolated oMLX
+  `model_settings.json` before launch, instead of relying on settings from `~/.omlx` that the panel's
+  oMLX process never reads.
+- oMLX wheel installs include the grammar extra (`xgrammar` and `apache-tvm-ffi`, with `--no-deps`),
+  so Qwen 4's custom tokenizer can load without `ImportError: xgrammar`.
+- The Simple view's ask step is a compact composer with Send beside the question and an answer
+  block whose heading pairs with the Copy answer action, instead of a floating button under a
+  large empty answer box.
+- The Settings program log scrolls inside a card matched to the diagnostics row instead of
+  stretching the page downward as new lines arrive.
+- Long selected-model lines in Simple and the top-bar status keep the Change action and status pill
+  on one line, the top-bar control uses normal letter case, and Launch cards align at the top.
+
 ## [1.2.0] - 2026-12-09
 
 ### Added

@@ -76,7 +76,9 @@
    *
    * The name is shortened in the middle so its extension stays in view
    * (`very-long-na….pdf`); the full name is the `title` and the accessible
-   * name. `size` is in bytes and formatted for `locale`. `progress` (0 to 100)
+   * name. `size` is in bytes and formatted for `locale`; `meta` is a ready
+   * line shown instead of the formatted size, for a file whose size the
+   * host only has as text ("PDF · 2.4 MB" from a messenger). `progress` (0 to 100)
    * draws an upload in progress, `null` means none; `error` replaces the size
    * with a message and marks the card. `preview` is a thumbnail for an image.
    */
@@ -86,6 +88,7 @@
 
   export let name = '';
   export let size = null;
+  export let meta = '';
   export let type = '';
   export let href = '';
   export let preview = '';
@@ -171,17 +174,19 @@
       <span class="min-w-0 flex-1">
         <span class="sr-only">{name}</span>
         <!-- The stem shrinks and the extension does not, so the ellipsis lands in the middle. -->
-        <span class="flex min-w-0 text-xs font-bold text-ink" aria-hidden="true">
-          <span class="min-w-0 truncate" data-part="stem">{parts.stem}</span>
+        <span class="flex min-w-0 text-xs font-bold text-ink" dir="ltr" aria-hidden="true">
+          <span class="min-w-0 truncate" data-part="stem" dir="auto">{parts.stem}</span>
           {#if parts.ext}<span class="shrink-0" data-part="ext">{parts.ext}</span>{/if}
         </span>
         <span class="mt-0.5 block text-whisper uppercase tracking-widest">
           {#if error}
             <span class="normal-case tracking-normal text-danger-text"><bdi>{error}</bdi></span>
           {:else if uploading}
-            <span class="text-ink-soft">{uploadingLabel} {percentText}</span>
+            <span class="text-ink-soft"><bdi>{uploadingLabel} {percentText}</bdi></span>
+          {:else if meta}
+            <span class="text-ink-soft"><bdi>{meta}</bdi></span>
           {:else}
-            <span class="text-ink-soft">{sizeText}</span>
+            <span class="text-ink-soft"><bdi>{sizeText}</bdi></span>
           {/if}
         </span>
       </span>

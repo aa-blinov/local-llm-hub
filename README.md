@@ -67,8 +67,9 @@ The installer creates `.venv`, installs the panel and the selected engine, sets 
 
 ## What it does
 
-- **Five engines.** MLX (`mlx_vlm.server`), Apple's `mlx-lm`, `rapid-mlx` and `oMLX` for MLX-format models; llama.cpp (`llama-server`, Metal) for GGUF. One downloaded MLX model can be served by any engine in its compatibility list.
-- **Qwen 4 35B-A3B.** The catalog includes the oQ4e + MTP build for oMLX: 32.8 GiB on disk, about 20.9 GiB resident with SSD N-gram offload, and 192k context verified on a 48 GB Mac.
+- **Six engines.** MLX (`mlx_vlm.server`), Apple's `mlx-lm`, `rapid-mlx` and `oMLX` for MLX-format models; Strata Terminal for prepared Strata profiles with SSD expert streaming; llama.cpp (`llama-server`, Metal) for GGUF. One downloaded MLX model can be served by any engine in its compatibility list.
+- **Qwen 4 35B-A3B.** The catalog includes the oQ4e + MTP build for oMLX (32.8 GiB on disk, about 20.9 GiB resident with SSD N-gram offload, 192k context verified on a 48 GB Mac) and the Strata Compact v3 build with 256k context.
+- **Top-bar running control.** The current model, state and quick actions - stop, start or switch another downloaded model, open Settings or Programs and models - are one click away from every screen.
 - **Memory calculator.** Compare the current Mac with common 16, 24, 32, 48, 64, 96 and 128 GB configurations. SSD-offload models count resident weights and KV pages separately.
 - **Pre-start memory check.** Estimate weights, KV cache, prefix cache, runtime overhead and measured prefill peak. A warning offers **Start anyway** instead of blocking the launch.
 - **Background downloads.** Hugging Face progress, resume after interruption, cancel and token support for gated models.
@@ -85,6 +86,7 @@ The installer creates `.venv`, installs the panel and the selected engine, sets 
 | Ornith 1.5 35B-A3B, 4-bit | MLX | MLX, MLX LM, Rapid-MLX, oMLX | 18.2 GiB |
 | Qwen 3.6 35B-A3B, OptiQ 4-bit | MLX | MLX, MLX LM, Rapid-MLX, oMLX | 21.9 GiB |
 | Qwen 4 35B-A3B, oQ4e + MTP | MLX | oMLX | 32.8 GiB |
+| Qwen 4 35B-A3B, Strata Compact v3 (256k) | Strata `.strata` | Strata | ≈27 GiB Strata download |
 | Groot 19B-A3B, OptiQ 4-bit | MLX | MLX, MLX LM, Rapid-MLX, oMLX | 12.6 GiB |
 | KAT-Coder V2.5 Dev, OptiQ 4-bit | MLX | MLX, MLX LM, Rapid-MLX, oMLX | 20.4 GiB |
 
@@ -98,9 +100,10 @@ For Qwen 4:
 
 1. Install **oMLX** in Programs and models.
 2. Download **Qwen 4 35B-A3B, oQ4e + MTP**.
-3. In oMLX settings, enable **Trust Remote Code**.
-4. Keep SSD N-gram offload enabled and select **196,608 tokens (192k)** on a 48 GB Mac.
-5. Start the model and wait for the status to become ready.
+3. Select **196,608 tokens (192k)** on a 48 GB Mac.
+4. Start the model and wait for the status to become ready. The panel writes the model's oMLX
+   settings (Trust Remote Code, SSD N-gram offload, MTP and the selected context) into its own
+   oMLX profile before launch, so there is nothing to enable in the oMLX window.
 
 TurboQuant KV 4-bit was tested with this build and did not change the Qwen 4 KV cache or memory use, so it is off by default.
 

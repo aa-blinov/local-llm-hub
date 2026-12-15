@@ -8,11 +8,13 @@ source build (llama.cpp) or a folder that is simply deleted. Adding an engine is
 so a person gets Install, Remove, the log and the state without a line of Python.
 """
 import json
+import os
 import platform
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import uuid
@@ -378,6 +380,8 @@ class Components:
             _run(argv, log, cwd=HOME)
         elif kind == "wheel":
             self._install_wheel(spec, log)
+        elif kind == "installer":
+            self._install_installer(spec, log)
         else:
             raise RuntimeError(f"{eng.label}: the registry names an install kind this panel does not know "
                                f"({kind or 'empty'})")
@@ -393,12 +397,34 @@ class Components:
             _run(["uv", "venv", "--python", str(PYTHON), str(venv)], log, cwd=HOME)
         wheel = _release_wheel(spec["repo"], spec["package"])
         _run(["uv", "pip", "install", "--python", str(python), wheel], log, cwd=HOME)
+        if spec.get("extra_packages"):
+            # Optional engine extras (oMLX grammar) are installed without their declared
+            # dependencies: oMLX carries its own torch stub and the other dependencies are
+            # already present in the wheel's environment.
+            _run(["uv", "pip", "install", "--python", str(python), "--no-deps",
+                  *spec["extra_packages"]], log, cwd=HOME)
         shim = _expand(spec["shim"])
         shim.parent.mkdir(parents=True, exist_ok=True)
         if shim.exists() or shim.is_symlink():
             shim.unlink()
         shim.symlink_to(venv / "bin" / spec.get("binary", spec["package"]))
         log(f"installed: {shim}")
+
+    def _install_installer(self, spec: dict, log) -> None:
+        """Download and run an official shell installer without leaving it in the data folder."""
+        url = spec["url"]
+        log(f"$ download {url}")
+        request = urllib.request.Request(url, headers={"User-Agent": "local-llm-hub"})
+        with urllib.request.urlopen(request, timeout=120) as response:
+            script = response.read()
+        fd, name = tempfile.mkstemp(prefix="llm-hub-install-", suffix=".sh")
+        path = Path(name)
+        try:
+            with os.fdopen(fd, "wb") as f:
+                f.write(script)
+            _run(["sh", str(path)], log, cwd=HOME)
+        finally:
+            path.unlink(missing_ok=True)
 
     def _source_folder(self, spec) -> Path:
         return _expand(spec.get("workdir") or f"./cache/{spec['name']}-src")
@@ -479,6 +505,15 @@ class Components:
             if venv.exists():
                 shutil.rmtree(venv)
                 log(f"removed: {venv}")
+        elif kind == "paths":
+            for raw in spec.get("paths", []):
+                path = _expand(raw)
+                if path.is_symlink() or path.is_file():
+                    path.unlink(missing_ok=True)
+                    log(f"removed: {path}")
+                elif path.exists():
+                    shutil.rmtree(path)
+                    log(f"removed: {path}")
         else:
             raise RuntimeError(f"{eng.label}: the registry names a removal kind this panel does not know "
                                f"({kind or 'empty'})")

@@ -139,8 +139,8 @@ def test_malformed_component_ids_are_refused_without_raising():
 def test_install_kinds_in_the_shipped_registry_are_known():
     """Every engine that ships has a recipe this panel can run, and a binary to look for."""
     shipped = load(Path(__file__).resolve().parents[1] / "config" / "registry.json")
-    known_install = {"pip", "source", "brew", "wheel"}
-    known_uninstall = {"pip", "folder", "brew", "wheel"}
+    known_install = {"pip", "source", "brew", "wheel", "installer"}
+    known_uninstall = {"pip", "folder", "brew", "wheel", "paths"}
     assert shipped.engines, "the registry ships no engines"
     for key, eng in shipped.engines.items():
         assert eng.binary, f"{key}: no binary"
@@ -152,6 +152,8 @@ def test_install_kinds_in_the_shipped_registry_are_known():
         if eng.install["kind"] == "source":
             assert eng.install.get("repo") and eng.install.get("target"), f"{key}: source without a repo or target"
             assert eng.install.get("copy_to"), f"{key}: source without a place to copy the build"
+        if eng.install["kind"] == "installer":
+            assert eng.install.get("url", "").startswith("https://"), f"{key}: installer without an HTTPS URL"
 
 
 def as_the_panels_own_registry(monkeypatch, path):
@@ -199,6 +201,8 @@ def test_the_catalog_tells_the_page_every_engine_of_a_model():
     cat = Supervisor.catalog(SimpleNamespace(reg=reg, _preset_view=lambda k, v: v))
     engines = cat["models"]["ornith-4bit"]["engines"]
     assert "mlx" in engines and "mlx-lm" in engines
+    # A model that brings its own context list (Qwen 4 on oMLX) exposes it to the page.
+    assert cat["models"]["qwen4-35b-a3b-oq4e-mtp"]["ctx_choices"][-1] == 1048576
 
 
 def _supervisor(tmp_path):

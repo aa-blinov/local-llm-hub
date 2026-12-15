@@ -21,9 +21,17 @@ A finished step folds into one line. **Change** opens it again without losing th
 | MLX LM | MLX | Apple's small, predictable server |
 | Rapid-MLX | MLX | Coding agents, tool calling and OpenAI/Anthropic-compatible APIs |
 | oMLX | MLX | Continuous batching, tiered SSD cache, Qwen 4 and long contexts |
+| Strata | Strata `.strata` / GGUF | SSD expert streaming, prepared Strata launch profiles and long contexts |
 | llama.cpp | GGUF | Wide architecture support and Metal acceleration |
 
 The model row lists compatible engines. Starting the same model with another engine does not download it again.
+
+## Top bar
+
+The top bar shows the current section on the left and a running control on the right. The control
+shows whether the assistant is stopped, loading or running and names the running model. Open it to
+see the program, conversation length, uptime and last answer, stop the assistant, start or switch
+to any downloaded model, or jump to Programs and models and Settings.
 
 ## Simple
 
@@ -33,36 +41,52 @@ If the estimate is close to the available memory, the panel says so in plain lan
 
 ## Settings
 
+Settings has four tabs: **Launch** for choosing what runs and starting it, **Status** for the
+assistant and Mac memory, **General** for panel behaviour and integrations, and **Diagnostics** for
+answer checks, history and the program log.
+
 ### Launch
 
-- **Mode** selects a ready-made set of model, context and cache choices.
+- **Ready-made setup** selects a preset of model, context and cache choices; **Own settings** keeps
+  your current choices.
 - **Program for the model** selects a compatible engine.
 - **Model** selects a downloaded model or a model already found on disk.
 - **Conversation length** controls how much text the assistant can keep in mind. Longer context uses more memory.
 - **Reading step (prefill)** controls how much text is read at once. A smaller step saves memory but can be slower.
 - **Prefix cache** saves the beginning of a conversation on disk so it does not have to be read again for every question.
 - **KV compression** stores the conversation memory in fewer bits. Four-bit is the default for MLX; long contexts may lose some answer quality.
+- **Saved cache** shows the conversation starts on disk and offers **Clear cache**; the models stay.
+- **Connection** shows the local OpenAI address and the `local-hub` opencode provider.
 
-### Memory
+**Run** shows the selected model, program and conversation length, the memory check, and the
+**Start** / **Stop** actions.
 
-The figures describe the Mac, not only the model: free memory, active and inactive memory, wired memory and compressed memory. The trend appears after a few measurements.
+### Status
 
-**Free memory** asks macOS to return cached memory to the free pool. It may ask for an administrator password. Swap is not cleared by this action.
+The **Assistant** card describes the running program, model, process, restarts, last answer and port,
+with its memory trend. The **Mac memory** card shows free, available, active, inactive, wired and
+compressed memory, the free/swap trend and the swap warning, and offers **Free memory**.
 
-### Cache and opencode
+The figures describe the Mac, not only the model. **Free memory** asks macOS to return cached memory
+to the free pool. It may ask for an administrator password. Swap is not cleared by this action.
 
-**Clear cache** removes saved conversation starts. The next question reads the beginning again.
+### General
 
-**Update opencode** writes a `local-hub` provider into `~/.config/opencode/`. It uses the model and context selected in the panel, keeps other providers and creates a backup first.
+- **Startup and appearance**: autostart at login and the view shown first.
+- **Models and storage**: the folder for downloaded models and a Hugging Face token for gated
+  repositories. The token is masked in responses and never written to the log.
+- **Runtime and warnings**: the panel port (stop the running model before changing it) and the swap
+  warning threshold.
+- **Integrations**: **Update opencode** writes a `local-hub` provider into `~/.config/opencode/` using
+  the model and context selected on the Launch tab, keeps other providers and creates a backup first.
 
-### General settings
+**Save settings** is enabled when something changed, and the line beside it says whether the changes
+are saved.
 
-- Autostart at login.
-- The view shown first.
-- The folder for downloaded models.
-- A Hugging Face token for gated repositories. The token is masked in responses and never written to the log.
-- The swap warning threshold.
-- The panel port. Stop the running model before changing the port.
+### Diagnostics
+
+**Answer check** sends one prompt to the running model. **History** lists the latest engine events.
+**Program log** follows the engine output and scrolls inside its card.
 
 ## Programs and models
 

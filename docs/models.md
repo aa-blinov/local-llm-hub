@@ -9,6 +9,7 @@ The shipped catalog is intentionally small: each model has a measured or documen
 | `ornith-4bit` | Ornith 1.5 35B-A3B, 4-bit | 18.2 GiB | — | MLX, MLX LM, Rapid-MLX, oMLX | Everyday chat and general work |
 | `qwen36-35b-a3b-4bit` | Qwen 3.6 35B-A3B, OptiQ 4-bit | 21.9 GiB | — | MLX, MLX LM, Rapid-MLX, oMLX | Hard coding and answer quality |
 | `qwen4-35b-a3b-oq4e-mtp` | Qwen 4 35B-A3B, oQ4e + MTP | 32.8 GiB | 20.9 GiB | oMLX | Flagship coding and long context |
+| `qwen4-35b-a3b-strata-compact` | Qwen 4 35B-A3B, Strata Compact v3 | ≈15.3 GiB weights + PLE | SSD expert streaming | Strata | 256k context with lower memory pressure |
 | `groot-19b-a3b-optiq4` | Groot 19B-A3B, OptiQ 4-bit | 12.6 GiB | — | MLX, MLX LM, Rapid-MLX, oMLX | Compact and fast coding |
 | `kat-coder-v2-optiq4` | KAT-Coder V2.5 Dev, OptiQ 4-bit | 20.4 GiB | — | MLX, MLX LM, Rapid-MLX, oMLX | Coding with instruction tuning |
 
@@ -34,6 +35,26 @@ Required oMLX settings:
 ```
 
 `trust_remote_code` is required by the model architecture. SSD N-gram offload keeps the resident weight set near 20.9 GiB instead of the full 32.8 GiB. MTP is part of this build and improves generation throughput.
+
+The panel runs oMLX with its own `--base-path` inside the data folder, so the model settings made in the separate oMLX window (`~/.omlx/model_settings.json`) are not read by that process. Before each start the panel writes the model's `engine_settings.omlx` block from `config/registry.json` into `<data folder>/cache/omlx/model_settings.json`, with `max_context_window` set to the context selected in the panel.
+
+Qwen 4's custom tokenizer also needs oMLX's grammar extra (`xgrammar` and `apache-tvm-ffi`); the panel's wheel recipe installs both into the isolated oMLX environment with `--no-deps`.
+
+## Qwen 4 on Strata
+
+The second Qwen 4 entry is the **Strata Compact v3** build prepared by Strata Terminal:
+
+1. Install Strata in Programs and models (the panel runs the official installer).
+2. Prepare the model with Strata Terminal, for example
+   `strata launch --family qwen4-35b-a3b --model compact --context 256k --vision off --no-tui`.
+   This downloads the Strata engine, the Compact v3 file, the PLE table and the MTP sidecar, and
+   writes the launch profile `~/.local/state/strata/launch/compact-256k.json`.
+3. The model appears in the panel and in the top-bar running control. The panel serves the prepared
+   profile with `strata serve --profile … --host 127.0.0.1 --port <panel port>`.
+
+Strata's server settings (engine route, context, KV format) belong to its launch profile; the panel
+lists the 256k profile prepared for this model. Changing those settings is done with Strata Terminal
+and then by refreshing or restarting the panel.
 
 ### Measured results
 

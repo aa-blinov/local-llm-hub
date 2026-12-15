@@ -146,7 +146,7 @@
         <h2>Install the model program</h2>
         {#if engineOk}
           <Badge tone="success" class="border border-line rounded-full px-2">done</Badge>
-          <span class="muted">{engineDoneText}</span>
+          <span class="step-summary muted" title={engineDoneText}>{engineDoneText}</span>
           {#if !openStep1}<Button size="sm" variant="quiet" on:click={() => (openStep1 = true)}>Change</Button>{/if}
         {/if}
       </div>
@@ -171,7 +171,7 @@
         <h2>Choose and download a model</h2>
         {#if modelOk}
           <Badge tone="success" class="border border-line rounded-full px-2">done</Badge>
-          <span class="muted">{modelDoneText}</span>
+          <span class="step-summary muted" title={modelDoneText}>{modelDoneText}</span>
           {#if !openStep2}<Button size="sm" variant="quiet" on:click={() => (openStep2 = true)}>Change</Button>{/if}
         {/if}
       </div>
@@ -238,16 +238,23 @@
       <h2>Ask the assistant</h2>
       <p class="explain">Type a question and press Send. An answer usually takes 2–30 seconds.</p>
       <Card padding="lg" class={'shadow-none ' + (chatReady ? '' : 'opacity-60')}>
-        <TextArea label="Your question" bind:value={prompt} placeholder="For example: explain in simple words what a model is" rows={4} />
-        <div class="row-actions">
+        <div class="row-actions end">
+          <TextArea label="Your question" class="flex-1 min-w-0" bind:value={prompt} placeholder="For example: explain in simple words what a model is" rows={3} />
           <Button variant="primary" disabled={!chatReady || $chatBusy} on:click={send}>Send</Button>
         </div>
-        <Prose class="answer">{@html answerHtml}</Prose>
-        <div class="row-actions">
-          <Button variant="secondary" disabled={!$lastAnswer || $chatBusy || sending} title={$lastAnswer ? 'Copy the last answer' : 'There is no answer to copy yet'} on:click={copyAnswer}>Copy answer</Button>
+        <div class="card-head block">
+          <h2 class="panel-sub">Answer</h2>
+          <Button size="sm" variant="secondary" disabled={!$lastAnswer || $chatBusy || sending} title={$lastAnswer ? 'Copy the last answer' : 'There is no answer to copy yet'} on:click={copyAnswer}>Copy answer</Button>
         </div>
-        <p class="muted" id="s-chatstat">{$simpleChatStat}</p>
-        <p class="muted">The assistant can make mistakes. Check important facts in reliable sources.</p>
+        <Prose class="answer chat-answer">
+          {#if answerHtml}
+            {@html answerHtml}
+          {:else}
+            <p class="muted">{sending || $chatBusy ? 'Thinking…' : 'The answer will appear here.'}</p>
+          {/if}
+        </Prose>
+        <p class="hint chat-stat" id="s-chatstat">{$simpleChatStat || ' '}</p>
+        <p class="hint chat-note">The assistant can make mistakes. Check important facts in reliable sources.</p>
       </Card>
     </div>
   </div>

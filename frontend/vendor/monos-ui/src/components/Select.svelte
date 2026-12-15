@@ -134,7 +134,7 @@
     on:click={() => (open ? close() : openMenu())}
     on:keydown={onTriggerKeydown}
   >
-    <span class="truncate {selected ? '' : 'text-ink-faint'}">{display}</span>
+    <span class="truncate {selected ? '' : 'text-ink-faint'}" dir="auto">{display}</span>
     <svg
       class="h-3.5 w-3.5 shrink-0 text-ink-soft transition-transform duration-fast {open ? 'rotate-180' : ''}"
       viewBox="0 0 12 12"
@@ -171,13 +171,13 @@
           role="option"
           aria-selected={option.value === value}
           disabled={option.disabled}
-          class="flex min-h-8 w-full items-center gap-2 rounded-ui px-2.5 text-start text-sm outline-none transition-colors duration-fast hover:bg-surface hover:text-ink focus:bg-surface focus:text-ink forced-colors:focus:outline forced-colors:focus:outline-2 forced-colors:focus:-outline-offset-2 forced-colors:focus:outline-[Highlight] disabled:cursor-not-allowed disabled:opacity-30 max-sm:min-h-11 touch:min-h-11 {option.value ===
+          class="flex min-h-8 w-full items-center gap-2 rounded-ui px-2.5 text-start text-sm outline-none transition-colors duration-fast forced-colors:focus:outline forced-colors:focus:outline-2 forced-colors:focus:-outline-offset-2 forced-colors:focus:outline-[Highlight] disabled:cursor-not-allowed disabled:opacity-30 max-sm:min-h-11 touch:min-h-11 {option.value ===
           value
-            ? 'text-ink'
-            : 'text-ink-soft'}"
+            ? 'bg-[color-mix(in_srgb,var(--ui-accent)_12%,transparent)] text-ink hover:bg-[color-mix(in_srgb,var(--ui-accent)_16%,transparent)] focus:bg-[color-mix(in_srgb,var(--ui-accent)_16%,transparent)]'
+            : 'text-ink-soft hover:bg-surface hover:text-ink focus:bg-surface focus:text-ink'}"
           on:click={() => choose(option)}
         >
-          <span class="truncate">{option.label ?? option.value}</span>
+          <span class="truncate" dir="auto">{option.label ?? option.value}</span>
           {#if option.value === value}
             <svg class="ms-auto h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <polyline

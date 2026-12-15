@@ -25,10 +25,14 @@ def test_data_copy_learns_new_models_from_a_new_version():
     from llm_hub.config import _merge_models
 
     data = {"models": {"old": {"label": "Old"}}}
-    shipped = {"models": {"new": {"label": "New", "engine": "omlx"}}}
+    shipped = {"models": {
+        "new": {"label": "New", "engine": "omlx", "engine_settings": {"omlx": {"trust_remote_code": True}}},
+        "old": {"label": "Old", "engine": "omlx", "engine_settings": {"omlx": {"trust_remote_code": True}}},
+    }}
     _merge_models(data, shipped)
-    assert data["models"]["old"] == {"label": "Old"}
-    assert data["models"]["new"] == {"label": "New", "engine": "omlx"}
+    assert data["models"]["new"]["engine_settings"] == {"omlx": {"trust_remote_code": True}}
+    assert data["models"]["old"]["engine_settings"] == {"omlx": {"trust_remote_code": True}}
+    assert data["models"]["old"]["label"] == "Old"
 
 
 def test_qwen4_record_is_an_omlx_model_with_ssd_offload():
@@ -44,6 +48,10 @@ def test_qwen4_record_is_an_omlx_model_with_ssd_offload():
     assert model.memory["ssd_offload_engine"] == "omlx"
     assert model.memory["kv_on_ssd"] is True
     assert 196608 in model.memory["context_choices"]
+    omlx = model.engine_settings["omlx"]
+    assert omlx["trust_remote_code"] is True
+    assert omlx["qwen4_ple_ssd_offload"] is True
+    assert omlx["mtp_enabled"] is True and omlx["turboquant_kv_enabled"] is False
 
 
 def test_model_without_simple_block_is_not_shown_in_simple(tmp_path):

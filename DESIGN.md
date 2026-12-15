@@ -75,11 +75,14 @@ that label at 12 px upper case with wide tracking, above the control, and the hi
 ## Layout
 
 Desktop: a fixed sidebar with the sections, the running mode, the status and the theme switch. The content scrolls
-beside it. On the Settings view the launch and status panels sit side by side; the general settings follow, and the
-diagnostics - answer check and history in one column, the program log beside them - are the last section, open, because
-they are what a person goes to when something is wrong. The log card takes the height of the row and its text fills the
-card, so the log runs to the bottom of the section instead of ending after one line: it is the block a person scrolls. Narrow screens (up to 900 px): the sidebar becomes a top bar, the status takes its own row, and the page
-scrolls normally.
+beside it under a top bar that names the current section and carries the running control - a compact status
+trigger whose popover shows the running model, lets it stop or switch to another downloaded model, and links to
+Settings and Programs and models. The Settings view is split into four tabs - Launch, Status, General and Diagnostics - so each job has a short
+page of its own: Launch keeps the Model and Runtime cards side by side with the Run card below, Status pairs the
+assistant's state with Mac memory, General groups startup, storage, runtime and integrations into cards with one save
+bar, and Diagnostics opens answer check and history in one column with the program log beside them. The log card takes
+the height of the diagnostics row and its text scrolls inside it instead of stretching the page. Narrow screens (up to
+900 px): the sidebar becomes a top bar, the status takes its own row, and the page scrolls normally.
 
 The layout is the kit's primitives, not the panel's own CSS: `Container` gives the page its column, `Stack` its one axis,
 `Grid` its columns. `Grid min="22rem"` is the rule for two panels - the number of columns follows the room, so a narrow

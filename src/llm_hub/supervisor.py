@@ -122,6 +122,7 @@ class Supervisor:
     def _spawn(self, model: Model, opts: dict, engine_key: str | None = None) -> dict:
         engine = self.reg.engines[engine_key or model.engine]
         adapter = make_adapter(engine, self.reg.port)
+        adapter.prepare(model, opts)
         argv, env = adapter.build_command(model, opts)
         self._close_log()  # a restart writes a new log: the old handle must not stay open
         log = open(ENGINE_LOG, "w")
@@ -274,6 +275,7 @@ class Supervisor:
         models = {k: {"label": m.label, "engine": m.engine, "engines": m.engine_list,
                       "exists": m.exists, "notes": m.notes,
                       "repo": m.repo, "can_download": bool(m.repo), "simple": m.simple,
+                      "ctx_choices": (m.memory or {}).get("context_choices") or [],
                       "modes": [{"key": k, "label": v.get("label", k)} for k, v in ((m.sampling or {}).get("modes") or {}).items()],
                       "default_mode": (m.sampling or {}).get("default")}
                   for k, m in self.reg.models.items()}
