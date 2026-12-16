@@ -1,8 +1,8 @@
-// Hash routing: #simple, #panel, #components, exactly as before. When there
-// is no hash, the saved start view is used (localStorage "start_view").
+// Hash routing: #simple, #status, #panel, #components. When there is no hash,
+// the saved start view is used (localStorage "start_view").
 import { writable } from 'svelte/store';
 
-const valid = (h) => (h === 'panel' || h === 'components' ? h : 'simple');
+const valid = (h) => (h === 'status' || h === 'panel' || h === 'components' ? h : 'simple');
 
 export function currentView() {
   try {

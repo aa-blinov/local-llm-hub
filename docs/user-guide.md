@@ -31,13 +31,13 @@ The model row lists compatible engines. Starting the same model with another eng
 In the macOS window the current status lives in the menu bar at the top of the screen. Click the
 status icon to see whether the assistant is stopped, loading or running and which model is active,
 along with the program, conversation length, uptime and last answer. While a model is running the
-same menu offers **Stop Assistant**; it also has **Open Local LLM Hub**, **Settings…** and
-**Quit Local LLM Hub**.
+same menu offers **Stop Assistant**; it also has **Open Local LLM Hub**, **Status…**, **Settings…**
+and **Quit Local LLM Hub**.
 
 Closing the window with the red button hides it instead of quitting: the panel keeps running and
 the status stays available in the menu bar. Click **Open Local LLM Hub** or the Dock icon to bring
-the window back. The full running status and controls also remain on the **Status** tab in
-Settings.
+the window back. The side bar also has a separate **Status** section with the running details and
+memory charts.
 
 ## Simple
 
@@ -45,11 +45,20 @@ Settings.
 
 If the estimate is close to the available memory, the panel says so in plain language. **Start anyway** is a second confirmation, not a hidden override.
 
+## Status
+
+**Status** is its own section in the sidebar. The **Assistant** card describes the running program,
+model, process, restarts, last answer and port, with its memory trend. The **Mac memory** card shows
+free, available, active, inactive, wired and compressed memory, the free/swap trend and the swap
+warning, and offers **Free memory**.
+
+The figures describe the Mac, not only the model. **Free memory** asks macOS to return cached memory
+to the free pool. It may ask for an administrator password. Swap is not cleared by this action.
+
 ## Settings
 
-Settings has four tabs: **Launch** for choosing what runs and starting it, **Status** for the
-assistant and Mac memory, **General** for panel behaviour and integrations, and **Diagnostics** for
-answer checks, history and the program log.
+Settings has three tabs: **Launch** for choosing what runs and starting it, **General** for panel
+behaviour and integrations, and **Diagnostics** for answer checks, history and the program log.
 
 ### Launch
 
@@ -66,15 +75,6 @@ answer checks, history and the program log.
 
 **Run** shows the selected model, program and conversation length, the memory check, and the
 **Start** / **Stop** actions.
-
-### Status
-
-The **Assistant** card describes the running program, model, process, restarts, last answer and port,
-with its memory trend. The **Mac memory** card shows free, available, active, inactive, wired and
-compressed memory, the free/swap trend and the swap warning, and offers **Free memory**.
-
-The figures describe the Mac, not only the model. **Free memory** asks macOS to return cached memory
-to the free pool. It may ask for an administrator password. Swap is not cleared by this action.
 
 ### General
 

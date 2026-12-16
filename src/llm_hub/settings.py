@@ -2,7 +2,7 @@
 
 Fields:
   autostart      — start the panel at login (reflects the installed launchd agent)
-  start_view     — section to open first: simple | panel | components
+  start_view     — section to open first: simple | status | panel | components
   download_dir   — folder for new model downloads; empty = default Hugging Face cache
   hf_token       — Hugging Face token for gated models; empty = not used
   swap_warn_gb   — swap size above which a warning is shown
@@ -47,7 +47,7 @@ def save(changes: dict) -> dict:
         if k in DEFAULTS and k != "autostart":  # autostart lives in the launchd agent file, not here
             data[k] = v
     data["swap_warn_gb"] = float(data["swap_warn_gb"])
-    if data["start_view"] not in ("simple", "panel", "components"):
+    if data["start_view"] not in ("simple", "status", "panel", "components"):
         data["start_view"] = "simple"
     if data.get("theme") not in ("system", "dark", "light"):
         data["theme"] = "system"

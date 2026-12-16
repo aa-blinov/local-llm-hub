@@ -88,6 +88,7 @@ function trayMenuTemplate(state, actions) {
     { type: 'separator' },
     { label: 'Open Local LLM Hub', click: actions.show },
   );
+  if (actions.status) template.push({ label: 'Status…', click: actions.status });
   if (actions.settings) template.push({ label: 'Settings…', click: actions.settings });
   template.push(
     { type: 'separator' },

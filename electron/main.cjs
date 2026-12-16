@@ -539,17 +539,25 @@ function openWindow() {
   if (backendPort !== null && isRunning(backend)) showPanel(backendPort);
 }
 
-function openSettings() {
+function openSection(section) {
   if (mainWindow && !mainWindow.isDestroyed()) {
     focusWindow();
-    sendMenuCommand('settings');
+    sendMenuCommand(section);
     return;
   }
   if (backendPort === null || !isRunning(backend)) return;
   showPanel(backendPort);
   if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.once('did-finish-load', () => sendMenuCommand('settings'));
+    mainWindow.webContents.once('did-finish-load', () => sendMenuCommand(section));
   }
+}
+
+function openSettings() {
+  openSection('settings');
+}
+
+function openStatus() {
+  openSection('status');
 }
 
 async function stopFromTray() {
@@ -566,6 +574,7 @@ function trayActions() {
   return {
     stop: stopFromTray,
     show: openWindow,
+    status: openStatus,
     settings: openSettings,
     quit: () => app.quit(),
   };

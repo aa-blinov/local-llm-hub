@@ -51,13 +51,15 @@ Or from the terminal:
 
 The installer creates `.venv`, installs the panel and the selected engine, sets up autostart and opens the panel at http://127.0.0.1:8765. Use `--engine llamacpp` for GGUF models or `--engine both` for both formats.
 
-## The three screens
+## The four screens
 
 **Simple** — four steps from an empty Mac to an answer. A finished step folds into one line, so Start stays on the first screen.
 
 ![Simple view](docs/screenshots/simple.png)
 
-**Settings** — launch mode, model, context, cache, memory, port, Hugging Face token and the program log.
+**Status** — what the assistant is doing right now, its memory trend and this Mac's memory and swap, with **Free memory**.
+
+**Settings** — launch mode, model, context, cache, port, Hugging Face token and the program log.
 
 ![Settings view](docs/screenshots/settings.png)
 

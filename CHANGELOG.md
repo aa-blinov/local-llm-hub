@@ -4,6 +4,19 @@ All notable changes. Newest versions first, in the Keep a Changelog format.
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-16
+
+### Added
+
+- **Status** is its own section in the sidebar with the assistant state, program, model, process,
+  conversation length, last answer and the program memory trend beside Mac memory, swap and
+  **Free memory**, instead of living inside Settings.
+
+### Changed
+
+- Settings now has three tabs - Launch, General and Diagnostics - and the menu bar status item's
+  menu adds **Status…** next to Open, Settings and Quit.
+
 ## [1.4.0] - 2026-12-16
 
 ### Added

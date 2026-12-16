@@ -88,6 +88,8 @@ def test_settings_store_token_with_private_permissions(tmp_path, monkeypatch):
     assert saved["start_view"] == "simple"  # an unknown view is replaced by a safe default
     assert settings.hf_token() == "hf_test"
     assert (tmp_path / "settings.json").stat().st_mode & 0o777 == 0o600
+    saved = settings.save({"start_view": "status"})
+    assert saved["start_view"] == "status"  # Status is its own section now
 
 
 def test_public_settings_mask_the_token(tmp_path, monkeypatch):

@@ -516,7 +516,7 @@ def create_app() -> FastAPI:
             changes["download_dir"] = d
         if changes.get("hf_token") == "••••":
             changes.pop("hf_token")  # do not overwrite the token with the mask
-        if "start_view" in changes and changes["start_view"] not in ("simple", "panel", "components"):
+        if "start_view" in changes and changes["start_view"] not in ("simple", "status", "panel", "components"):
             return {"ok": False, "error": "unknown start view"}
         if "swap_warn_gb" in changes and not (1 <= float(changes["swap_warn_gb"]) <= 64):
             return {"ok": False, "error": "the swap threshold must be between 1 and 64 GB"}

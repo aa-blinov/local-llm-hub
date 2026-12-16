@@ -78,9 +78,9 @@ Desktop: a fixed sidebar with the sections, the running mode, the status and the
 beside it without an in-app top bar; the macOS window puts the running status in a menu bar status item instead,
 whose click menu shows the running model, program, conversation length, uptime and last answer, with Stop, Open,
 Settings and Quit actions. Closing the window with the red button hides it while the panel stays alive in the menu
-bar. Running details also stay on the Status tab. The Settings view is split into four tabs - Launch, Status, General and Diagnostics - so each job has a short
-page of its own: Launch keeps the Model and Runtime cards side by side with the Run card below, Status pairs the
-assistant's state with Mac memory, General groups startup, storage, runtime and integrations into cards with one save
+bar. The sidebar also has a separate Status section pairing the assistant's state with Mac memory. The Settings view is split into three tabs - Launch, General and Diagnostics - so each job has a short
+page of its own: Launch keeps the Model and Runtime cards side by side with the Run card below,
+General groups startup, storage, runtime and integrations into cards with one save
 bar, and Diagnostics opens answer check and history in one column with the program log beside them. The log card takes
 the height of the diagnostics row and its text scrolls inside it instead of stretching the page. Narrow screens (up to
 900 px): the sidebar becomes a top bar, the status takes its own row, and the page scrolls normally.

@@ -1,6 +1,6 @@
 <script>
   // Application shell: sidebar on desktop, pill tabs on narrow screens, and the
-  // three sections selected by the hash (#simple, #panel, #components).
+  // four sections selected by the hash (#simple, #status, #panel, #components).
   import { onMount } from 'svelte';
   import { AlertDialog, Button, Container, SidebarItem, Stack, Tabs, Toaster } from '@monos/ui';
   import { themeChoice as themeChoiceStore, cycleTheme } from './lib/theme.js';
@@ -12,13 +12,15 @@
   } from './lib/state.js';
   import { confirmState, answerConfirm } from './lib/confirm.js';
   import Simple from './views/Simple.svelte';
+  import Status from './views/Status.svelte';
   import Settings from './views/Settings.svelte';
   import ComponentsView from './views/ComponentsView.svelte';
 
   const tabItems = [
     { id: 'simple', label: 'Simple' },
+    { id: 'status', label: 'Status' },
     { id: 'panel', label: 'Settings' },
-    { id: 'components', label: 'Programs and models' },
+    { id: 'components', label: 'Models' },
   ];
 
   // Narrow screens use the pill tab bar; clicking changes the hash, which
@@ -71,6 +73,7 @@
     // The menu's Settings entry belongs to the page: the shell asks for it, the hash switches the view.
     const offMenu = window.desktop?.onMenuCommand?.((command) => {
       if (command === 'settings') location.hash = '#panel';
+      if (command === 'status') location.hash = '#status';
     });
     return () => {
       timers.forEach(clearInterval);
@@ -85,6 +88,7 @@
   <span class="brand">Local LLM Hub</span>
   <Stack as="nav" gap="xs" class="tabs" aria-label="Sections">
     <SidebarItem href="#simple" active={$view === 'simple'} class="min-h-11">Simple</SidebarItem>
+    <SidebarItem href="#status" active={$view === 'status'} class="min-h-11">Status</SidebarItem>
     <SidebarItem href="#panel" active={$view === 'panel'} class="min-h-11">Settings</SidebarItem>
     <SidebarItem href="#components" active={$view === 'components'} class="min-h-11 max-[640px]:hidden">Programs and models</SidebarItem>
     <SidebarItem href="#components" active={$view === 'components'} class="min-h-11 min-[641px]:hidden">Models</SidebarItem>
@@ -105,6 +109,8 @@
   <main>
     {#if $view === 'simple'}
       <Container size="md" padded={false}><Simple /></Container>
+    {:else if $view === 'status'}
+      <Container size="lg" padded={false}><Status /></Container>
     {:else if $view === 'panel'}
       <Container size="lg" padded={false}><Settings /></Container>
     {:else}

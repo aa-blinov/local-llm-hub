@@ -35,7 +35,7 @@ test('the tray shows the running model, program, context, uptime and last answer
   assert.equal(state.word, 'Running');
   assert.equal(state.model, 'Qwen 4 35B-A3B, Strata Compact v3 (256k)');
   assert.equal(state.canStop, true);
-  const template = trayMenuTemplate(state, { stop() {}, show() {}, settings() {}, quit() {} });
+  const template = trayMenuTemplate(state, { stop() {}, show() {}, status() {}, settings() {}, quit() {} });
   assert.deepEqual(labels(template), [
     'Running — Qwen 4 35B-A3B, Strata Compact v3 (256k)',
     'Program: Strata (Metal, SSD expert streaming)',
@@ -44,6 +44,7 @@ test('the tray shows the running model, program, context, uptime and last answer
     'Last answer: 42 tokens, 8.5 tok/s',
     'Stop Assistant',
     'Open Local LLM Hub',
+    'Status…',
     'Settings…',
     'Quit Local LLM Hub',
   ]);
@@ -85,13 +86,14 @@ test('menu actions are wired to their callbacks', () => {
   const template = trayMenuTemplate(state, {
     stop: () => calls.push('stop'),
     show: () => calls.push('show'),
+    status: () => calls.push('status'),
     settings: () => calls.push('settings'),
     quit: () => calls.push('quit'),
   });
   for (const item of template) {
     if (item.click) item.click();
   }
-  assert.deepEqual(calls, ['stop', 'show', 'settings', 'quit']);
+  assert.deepEqual(calls, ['stop', 'show', 'status', 'settings', 'quit']);
 });
 
 test('durations read in seconds, minutes and hours', () => {
