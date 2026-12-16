@@ -4,6 +4,12 @@ All notable changes. Newest versions first, in the Keep a Changelog format.
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-16
+
+### Fixed
+
+- Built interface text assets end with a newline, so the repository house-style check passes.
+
 ## [1.3.0] - 2026-12-16
 
 ### Added

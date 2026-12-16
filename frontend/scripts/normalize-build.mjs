@@ -14,7 +14,8 @@ function normalize(folder) {
     }
     if (!textExtensions.has(extname(entry.name))) continue;
     const before = readFileSync(path, 'utf8');
-    const after = before.replace(/[\t ]+$/gm, '');
+    const trimmed = before.replace(/[\t ]+$/gm, '').replace(/\n*$/, '');
+    const after = trimmed + '\n';
     if (after !== before) writeFileSync(path, after);
   }
 }
