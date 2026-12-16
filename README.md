@@ -69,7 +69,7 @@ The installer creates `.venv`, installs the panel and the selected engine, sets 
 
 - **Six engines.** MLX (`mlx_vlm.server`), Apple's `mlx-lm`, `rapid-mlx` and `oMLX` for MLX-format models; Strata Terminal for prepared Strata profiles with SSD expert streaming; llama.cpp (`llama-server`, Metal) for GGUF. One downloaded MLX model can be served by any engine in its compatibility list.
 - **Qwen 4 35B-A3B.** The catalog includes the oQ4e + MTP build for oMLX (32.8 GiB on disk, about 20.9 GiB resident with SSD N-gram offload, 192k context verified on a 48 GB Mac) and the Strata Compact v3 build with 256k context.
-- **Top-bar running control.** The current model, state and quick actions - stop, start or switch another downloaded model, open Settings or Programs and models - are one click away from every screen.
+- **Menu bar status item.** In the macOS window a monochrome icon sits in the menu bar. Click it to see whether the assistant is stopped, loading or running, which model and program are active, the conversation length, uptime and last answer; from the same menu stop the assistant, reopen the window, open Settings or quit. Closing the window with the red button hides it and keeps the panel running in the menu bar.
 - **Memory calculator.** Compare the current Mac with common 16, 24, 32, 48, 64, 96 and 128 GB configurations. SSD-offload models count resident weights and KV pages separately.
 - **Pre-start memory check.** Estimate weights, KV cache, prefix cache, runtime overhead and measured prefill peak. A warning offers **Start anyway** instead of blocking the launch.
 - **Background downloads.** Hugging Face progress, resume after interruption, cancel and token support for gated models.

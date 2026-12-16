@@ -10,7 +10,7 @@
 // (window-state.cjs), an About panel, and a panel process that is restarted after the machine
 // has slept instead of leaving the page talking to nothing.
 const {
-  app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, powerMonitor, screen, session, shell,
+  app, BrowserWindow, Menu, Tray, dialog, ipcMain, nativeImage, nativeTheme, powerMonitor, screen, session, shell,
 } = require('electron');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
@@ -28,6 +28,9 @@ const {
 const { readInterpreter, writeInterpreter } = require('./interpreter.cjs');
 const { isRunning } = require('./process-state.cjs');
 const { splashOptions, splashPath } = require('./splash.cjs');
+const {
+  startingTrayState, trayMenuTemplate, trayState, trayTooltip,
+} = require('./tray.cjs');
 
 const APP_NAME = 'Local LLM Hub';
 const APP_HOST = '127.0.0.1';
@@ -69,6 +72,13 @@ let appOrigin = null;
 let quitting = false;
 // A page that keeps dying is not worth reloading twice: the second time the system asks.
 let reloadsLeft = 1;
+// The menu bar status item: its menu is rebuilt from the panel's own /api/status answers.
+let tray = null;
+let trayCatalog = null;
+let trayCatalogAt = 0;
+let trayCurrent = startingTrayState();
+let trayRefreshTimer = null;
+let trayRefreshing = null;
 
 // MARK: - folders and interpreter
 
@@ -290,10 +300,15 @@ function createWindow() {
   });
   guardNavigation(mainWindow);
   watchRenderer(mainWindow);
-  mainWindow.on('close', () => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      // The normal bounds, so a maximised or full-screen window comes back at its own size.
-      writeWindowState(windowFolder(), mainWindow.getNormalBounds());
+  mainWindow.on('close', (event) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    // The normal bounds, so a maximised or full-screen window comes back at its own size.
+    writeWindowState(windowFolder(), mainWindow.getNormalBounds());
+    if (!quitting) {
+      // The red close button hides the window like the system's own menu bar apps: the panel and
+      // its model keep running, and the menu bar item stays the way back in.
+      event.preventDefault();
+      mainWindow.hide();
     }
   });
   mainWindow.on('closed', () => { mainWindow = null; });
@@ -508,6 +523,105 @@ function handlePanelExit(code, signal) {
   });
 }
 
+// MARK: - menu bar status item
+
+function trayIcon() {
+  const icon = nativeImage.createFromPath(path.join(__dirname, 'trayTemplate.png'));
+  icon.setTemplateImage(true);
+  return icon;
+}
+
+function openWindow() {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    focusWindow();
+    return;
+  }
+  if (backendPort !== null && isRunning(backend)) showPanel(backendPort);
+}
+
+function openSettings() {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    focusWindow();
+    sendMenuCommand('settings');
+    return;
+  }
+  if (backendPort === null || !isRunning(backend)) return;
+  showPanel(backendPort);
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.once('did-finish-load', () => sendMenuCommand('settings'));
+  }
+}
+
+async function stopFromTray() {
+  if (!appOrigin) return;
+  try {
+    await fetch(`${appOrigin}/api/stop`, { method: 'POST', signal: AbortSignal.timeout(STOP_TIMEOUT_MS) });
+  } catch {
+    // The next refresh reports that the panel did not answer.
+  }
+  await refreshTray();
+}
+
+function trayActions() {
+  return {
+    stop: stopFromTray,
+    show: openWindow,
+    settings: openSettings,
+    quit: () => app.quit(),
+  };
+}
+
+function refreshTray() {
+  if (!tray || tray.isDestroyed()) return Promise.resolve();
+  if (trayRefreshing) return trayRefreshing;
+  trayRefreshing = (async () => {
+    const origin = appOrigin;
+    if (!origin) {
+      trayCurrent = startingTrayState();
+    } else {
+      let status = null;
+      let error = '';
+      try {
+        const response = await fetch(`${origin}/api/status`, { signal: AbortSignal.timeout(8000) });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        status = await response.json();
+        if (status && status.running && (!trayCatalog || Date.now() - trayCatalogAt > 30000)) {
+          const catalogResponse = await fetch(`${origin}/api/catalog`, { signal: AbortSignal.timeout(8000) });
+          if (catalogResponse.ok) {
+            trayCatalog = await catalogResponse.json();
+            trayCatalogAt = Date.now();
+          }
+        }
+      } catch {
+        error = 'The panel is not answering.';
+      }
+      trayCurrent = status
+        ? trayState(status, trayCatalog, null)
+        : trayState(null, trayCatalog, error || 'The panel is not answering.');
+    }
+    if (tray && !tray.isDestroyed()) {
+      tray.setToolTip(trayTooltip(trayCurrent));
+    }
+  })().finally(() => { trayRefreshing = null; });
+  return trayRefreshing;
+}
+
+function showTrayMenu() {
+  if (!tray || tray.isDestroyed()) return;
+  void refreshTray();
+  tray.popUpContextMenu(Menu.buildFromTemplate(trayMenuTemplate(trayCurrent, trayActions())));
+}
+
+function createTray() {
+  if (tray && !tray.isDestroyed()) return;
+  tray = new Tray(trayIcon());
+  tray.setToolTip(trayTooltip(trayCurrent));
+  tray.on('click', showTrayMenu);
+  tray.on('right-click', showTrayMenu);
+  trayRefreshTimer = setInterval(() => { void refreshTray(); }, 3000);
+  void refreshTray();
+}
+
 // MARK: - lifecycle
 
 function stopBackend() {
@@ -533,6 +647,7 @@ async function boot() {
     await waitForPanel(port);
     appOrigin = `http://${APP_HOST}:${port}`;
     createWindow();
+    void refreshTray();
   } catch (error) {
     showFailure(error.message);
     app.quit();
@@ -551,6 +666,7 @@ if (!app.requestSingleInstanceLock()) {
     applyMenus();
     applyTheme('');
     tightenPermissions();
+    createTray();
     boot();
 
     // The machine slept: the panel's port may be gone with it, and the page would keep asking a
@@ -590,8 +706,18 @@ if (!app.requestSingleInstanceLock()) {
     if (backendPort !== null && isRunning(backend)) showPanel(backendPort);
   });
 
-  app.on('window-all-closed', () => app.quit());
-  app.on('before-quit', () => { quitting = true; closeSplash(); stopBackend(); });
+  app.on('window-all-closed', () => {
+    // On macOS the menu bar item keeps the application alive after the window is closed.
+    if (process.platform !== 'darwin') app.quit();
+  });
+  app.on('before-quit', () => {
+    quitting = true;
+    closeSplash();
+    stopBackend();
+    if (trayRefreshTimer) clearInterval(trayRefreshTimer);
+    if (tray && !tray.isDestroyed()) tray.destroy();
+    tray = null;
+  });
   app.on('quit', stopBackend);
 
   // A logout or a `kill` from a script should stop the panel as well.

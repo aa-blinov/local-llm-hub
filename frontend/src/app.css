@@ -73,10 +73,6 @@ html[data-shell="electron"] .sidebar button { -webkit-app-region: no-drag; }
    A block no longer asks for 12 here and 16 there: the gap belongs to the pair, not to the element. */
 main { flex: 1; min-width: 0; min-height: 0; padding: var(--ui-space-comfortable); overflow: auto; }
 
-/* In the window the top bar belongs to the drag region; its controls stay clickable. */
-html[data-shell="electron"] .topbar { -webkit-app-region: drag; }
-html[data-shell="electron"] .topbar button,
-html[data-shell="electron"] .topbar [role="dialog"] { -webkit-app-region: no-drag; }
 .panel-title { margin: 0 0 var(--ui-space-comfortable); }
 /* A card header with its own action: the title on the left, the action in the same right corner as
    every other action in the panel, and the two on one line. */

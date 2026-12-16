@@ -96,6 +96,35 @@ function drawIcon(size) {
   return encodePng(size, size, data);
 }
 
+// The menu bar icon keeps the same status-line mark in monochrome template form: macOS recolours
+// it for light and dark menu bars, so only the alpha channel carries the drawing.
+function drawTrayIcon(size) {
+  const data = Buffer.alloc(size * size * 4);
+  const scale = size / 16;
+  const dotX = 3.4;
+  const dotY = 8;
+  const dotRadius = 2.15;
+  const halfHeight = 1.25;
+  const barStart = 7.2 + halfHeight;
+  const barEnd = 14.6 - halfHeight;
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const index = (y * size + x) * 4;
+      const ux = (x + 0.5) / scale;
+      const uy = (y + 0.5) / scale;
+      const dot = Math.hypot(ux - dotX, uy - dotY) - dotRadius;
+      const t = clamp01((ux - barStart) / (barEnd - barStart));
+      const capsule = Math.hypot(ux - (barStart + (barEnd - barStart) * t), uy - dotY) - halfHeight;
+      const coverage = clamp01(0.5 - Math.min(dot, capsule) * scale);
+      data[index] = 0;
+      data[index + 1] = 0;
+      data[index + 2] = 0;
+      data[index + 3] = Math.round(coverage * 255);
+    }
+  }
+  return encodePng(size, size, data);
+}
+
 function encodePng(width, height, pixels) {
   const header = Buffer.alloc(13);
   header.writeUInt32BE(width, 0);
@@ -177,4 +206,9 @@ fs.writeFileSync(path.join(buildDir, 'icon.icns'), createIcns([
   { type: 'ic10', data: pngs.get(1024) },
 ]));
 
-console.log(`Generated build/icon.icns, build/icon.png and build/icon.svg`);
+// The menu bar template image: 16 px at 1x and 32 px at 2x beside it, read by electron/tray.cjs.
+const electronDir = path.join(repoRoot, 'electron');
+fs.writeFileSync(path.join(electronDir, 'trayTemplate.png'), drawTrayIcon(16));
+fs.writeFileSync(path.join(electronDir, 'trayTemplate@2x.png'), drawTrayIcon(32));
+
+console.log(`Generated build/icon.icns, build/icon.png, build/icon.svg and the menu bar template icons`);

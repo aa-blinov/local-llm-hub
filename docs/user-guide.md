@@ -26,12 +26,18 @@ A finished step folds into one line. **Change** opens it again without losing th
 
 The model row lists compatible engines. Starting the same model with another engine does not download it again.
 
-## Top bar
+## Menu bar status item
 
-The top bar shows the current section on the left and a running control on the right. The control
-shows whether the assistant is stopped, loading or running and names the running model. Open it to
-see the program, conversation length, uptime and last answer, stop the assistant, start or switch
-to any downloaded model, or jump to Programs and models and Settings.
+In the macOS window the current status lives in the menu bar at the top of the screen. Click the
+status icon to see whether the assistant is stopped, loading or running and which model is active,
+along with the program, conversation length, uptime and last answer. While a model is running the
+same menu offers **Stop Assistant**; it also has **Open Local LLM Hub**, **Settings…** and
+**Quit Local LLM Hub**.
+
+Closing the window with the red button hides it instead of quitting: the panel keeps running and
+the status stays available in the menu bar. Click **Open Local LLM Hub** or the Dock icon to bring
+the window back. The full running status and controls also remain on the **Status** tab in
+Settings.
 
 ## Simple
 

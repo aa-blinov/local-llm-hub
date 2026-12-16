@@ -4,6 +4,20 @@ All notable changes. Newest versions first, in the Keep a Changelog format.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-16
+
+### Added
+
+- The macOS window has a menu bar status icon: click it to see whether the assistant is stopped,
+  loading or running, the active model, program, conversation length, uptime and last answer, and
+  to stop the assistant, reopen the window, open Settings or quit. Closing the window with the red
+  button hides it and keeps the panel running in the menu bar.
+
+### Changed
+
+- The in-app top-bar running control was removed; running status remains on the Status tab and in
+  the sidebar, and the page uses the full height again.
+
 ## [1.3.2] - 2026-12-16
 
 ### Fixed

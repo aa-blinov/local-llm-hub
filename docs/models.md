@@ -49,8 +49,9 @@ The second Qwen 4 entry is the **Strata Compact v3** build prepared by Strata Te
    `strata launch --family qwen4-35b-a3b --model compact --context 256k --vision off --no-tui`.
    This downloads the Strata engine, the Compact v3 file, the PLE table and the MTP sidecar, and
    writes the launch profile `~/.local/state/strata/launch/compact-256k.json`.
-3. The model appears in the panel and in the top-bar running control. The panel serves the prepared
-   profile with `strata serve --profile … --host 127.0.0.1 --port <panel port>`.
+3. The model appears in the panel. The panel serves the prepared profile with
+   `strata serve --profile … --host 127.0.0.1 --port <panel port>`, and the macOS menu bar status
+   item shows the running model and state on click.
 
 Strata's server settings (engine route, context, KV format) belong to its launch profile; the panel
 lists the 256k profile prepared for this model. Changing those settings is done with Strata Terminal

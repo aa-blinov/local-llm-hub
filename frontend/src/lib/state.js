@@ -537,50 +537,6 @@ export async function stopEngineAction() {
   refreshStatus();
 }
 
-// Quick actions of the top-bar running control: stop, or switch to a downloaded model.
-export async function quickStopModel() {
-  const r = await stopEngine();
-  if (!r.ok) toast({ description: friendly(r.error || 'Could not stop the running model.'), tone: 'danger' });
-  else toast({ description: 'The assistant is stopped.' });
-  refreshStatus();
-  return !!(r && r.ok);
-}
-
-export async function quickStartModel(key) {
-  const c = get(catalog);
-  const info = c && c.models ? c.models[key] : null;
-  if (!info) return false;
-  const current = get(status);
-  if (current && current.running) {
-    const stopped = await stopEngine();
-    if (!stopped.ok) {
-      toast({ description: friendly(stopped.error || 'Could not stop the running model.'), tone: 'danger' });
-      refreshStatus();
-      return false;
-    }
-  }
-  const engineKey = info.engine;
-  const choices = contextChoices(c, engineKey, key).map(Number);
-  const a = get(adv);
-  let ctx = null;
-  if (a.model === key && a.engine === engineKey && a.ctx !== '' && choices.includes(+a.ctx)) ctx = +a.ctx;
-  else if (choices.length) {
-    const preferred = Number((c.default || {}).ctx);
-    ctx = choices.includes(preferred) ? preferred : choices[0];
-  }
-  const body = { model: key, engine: engineKey };
-  if (ctx != null) body.ctx = ctx;
-  const r = await startEngine(body);
-  if (!r.ok) {
-    toast({ description: friendly(r.error), tone: 'danger' });
-    refreshStatus();
-    return false;
-  }
-  toast({ description: `Starting ${info.label}…` });
-  refreshStatus();
-  return true;
-}
-
 export async function clearCacheAction() {
   const r = await clearCache();
   actMsg.set(r.ok ? 'Cache cleared.' : friendly(r.error));
