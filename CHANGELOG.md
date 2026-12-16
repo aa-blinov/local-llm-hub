@@ -4,6 +4,15 @@ All notable changes. Newest versions first, in the Keep a Changelog format.
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-16
+
+### Fixed
+
+- Simple only offers Chat/Coding modes that the selected model can actually start with, so a
+  fixed-profile Strata model no longer shows a misleading mode select. Changing the mode of a
+  running model applies it without a separate Stop, and the main button becomes Switch or Apply
+  changes when another model or configuration is running.
+
 ## [1.3.1] - 2026-12-16
 
 ### Fixed

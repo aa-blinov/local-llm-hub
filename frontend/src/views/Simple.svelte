@@ -7,7 +7,7 @@
     status, comps, verdictSimple, runTransient, simpleModelMsg, simpleEngineMsg, catalog,
     simpleChatStat, chatBusy, lastAnswer, cancelVisible,
     recommendText, recommendButton, simpleModes, simp,
-    simpleModelOptions, purposeOptions, SIMPLE_PRESETS,
+    simpleModelOptions, purposeOptions, compatibleSimplePresets, contextChoices,
     setSimpleModel, setSimplePreset, setSimpleMode, setSimplePurpose,
     refreshRecommend, useRecommendedModel, startModelDownload, cancelModelDownload,
     installEngineForSimple, startSimple, stopEngineAction, sendChatAction, copyAnswer,
@@ -62,16 +62,34 @@
   $: modelBtnPrimary = loaded && engineOk && !modelOk && !dl;
 
   // step 3
+  // The choices the selected model can really start with: a fixed-context model (Strata) has no
+  // generic Chat/Coding preset to pick, so the select is hidden instead of showing a mode that
+  // does not change what runs.
+  $: compatiblePresets = compatibleSimplePresets($catalog, model);
+  $: simplePresetOptions = compatiblePresets.map(([value, label]) => ({ value, label }));
+  $: presetKey = simplePresetOptions.some((o) => o.value === $simp.preset) ? $simp.preset : '';
+  $: modelChoices = contextChoices($catalog, engineKey, model);
+  $: desiredCtx = presetKey && $catalog.presets[presetKey]
+    ? Number($catalog.presets[presetKey].ctx) : (modelChoices.length ? Number(modelChoices[0]) : null);
+  $: runMatches = isThis && $status && $status.opts && (desiredCtx == null || Number($status.opts.ctx) === desiredCtx);
   $: runText = $runTransient.until > $nowTick ? $runTransient.text
     : isThis && $status.ready ? 'The assistant is running. Type your question below.'
     : isThis ? 'Loading, this takes about a minute…' + ($status.load_error ? ' ' + friendly($status.load_error) : '')
-    : running ? 'Another model is running. Stop it to start this one.'
+    : running ? 'Another model is running. Switch to this one when you are ready.'
     : !ready1 ? 'Complete steps 1 and 2 first.'
     : 'The assistant is stopped. Click “Start” when you are ready.';
   $: runGood = isThis && $status.ready && $runTransient.until <= $nowTick;
-  $: startDisabled = !ready1 || running;
-  $: startPrimary = ready1 && !running;
+  $: startDisabled = !ready1 || (running && isThis && runMatches);
+  $: startPrimary = ready1 && (!running || !isThis || !runMatches);
+  $: startLabel = !running ? 'Start' : isThis ? (runMatches ? 'Running' : 'Apply changes') : 'Switch';
   $: stopDisabled = !running;
+
+  async function changePreset(value) {
+    await setSimplePreset(value);
+    // Changing the mode of the model that is already running applies it right away: the panel
+    // stops the old process and starts the same model with the new preset, without a manual stop.
+    if (running && isThis) await startSimple();
+  }
 
   // step 4
   $: chatReady = isThis && $status && $status.ready;
@@ -86,11 +104,6 @@
   $: loaderVisible = !!loaderState;
   $: loaderLabel = loaderState ? loaderState.label : '';
   $: loaderPct = loaderState && loaderState.pct != null ? Math.round(loaderState.pct) : '';
-
-  // preset choices of the simple view: only the two labelled modes
-  $: simplePresetOptions = $catalog
-    ? Object.entries(SIMPLE_PRESETS).filter(([k]) => $catalog.presets[k]).map(([k, label]) => ({ value: k, label }))
-    : [];
 
   // A finished step folds into its own line: what is done does not need a screen, only a way back.
   let openStep1 = false;
@@ -218,12 +231,16 @@
       <div class="step-head"><h2>Start the assistant</h2>{#if isThis && $status && $status.ready}<Badge tone="success" class="border border-line rounded-full px-2">done</Badge>{/if}</div>
       <p class="explain">Chat is for everyday questions and starts faster. Coding is for working with programs, remembers more text and needs more memory.</p>
       <Card padding="lg" class={'shadow-none ' + (ready1 ? '' : 'opacity-60')}>
-        <Select label="Mode" options={simplePresetOptions} value={$simp.preset} on:change={(e) => setSimplePreset(e.detail.value)} />
+        {#if simplePresetOptions.length}
+          <Select label="Mode" options={simplePresetOptions} value={presetKey} on:change={(e) => changePreset(e.detail.value)} />
+        {:else}
+          <p class="hint">This model runs with the context length stored in its engine profile.</p>
+        {/if}
         {#if $verdictSimple}
           <Notice tone={$verdictSimple.tone || 'info'} class="block">{$verdictSimple.message}</Notice>
         {/if}
         <div class="actions">
-          <Button variant={$verdictSimple.verdict === 'risk' ? 'secondary' : (startPrimary ? 'primary' : 'secondary')} disabled={startDisabled} on:click={startSimple}>{$verdictSimple.verdict === 'risk' ? 'Start anyway' : 'Start'}</Button>
+          <Button variant={$verdictSimple.verdict === 'risk' ? 'secondary' : (startPrimary ? 'primary' : 'secondary')} disabled={startDisabled} on:click={startSimple}>{$verdictSimple.verdict === 'risk' ? 'Start anyway' : startLabel}</Button>
           <Button variant="secondary" disabled={stopDisabled} title={stopDisabled ? 'The assistant is not running' : 'Stop the assistant'} on:click={stopEngineAction}>Stop</Button>
         </div>
         <div class="msg" class:good={runGood}>{runText}</div>

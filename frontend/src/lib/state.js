@@ -120,6 +120,24 @@ export const simpleModelOptions = (c) => {
     .filter(([, info]) => info.simple || info.exists));
 };
 
+// Simple modes are presets, but only the ones whose context length the chosen model can actually
+// start with (a Strata launch profile fixes its context, so the generic 32k/128k presets do not apply).
+export function compatibleSimplePresets(c, modelKey) {
+  if (!c || !c.models || !c.models[modelKey]) return [];
+  const info = c.models[modelKey];
+  const choices = contextChoices(c, info.engine, modelKey).map(Number);
+  return Object.entries(SIMPLE_PRESETS)
+    .filter(([k]) => c.presets && c.presets[k])
+    .filter(([k]) => !choices.length || choices.includes(Number(c.presets[k].ctx)));
+}
+
+function preferredSimplePreset(c, modelKey, wanted) {
+  const options = compatibleSimplePresets(c, modelKey);
+  if (wanted && options.some(([k]) => k === wanted)) return wanted;
+  if (options.some(([k]) => k === 'chat')) return 'chat';
+  return options.length ? options[0][0] : '';
+}
+
 export const purposeOptions = Object.entries({
   agent: 'Agentic coding (uses tools)',
   chat: 'Chat',
@@ -167,7 +185,8 @@ function initFromCatalog(c) {
     ctxTouched: false,
   }));
   const opts = simpleModelOptions(c);
-  simp.update((v) => ({ ...v, model: preferredModel(opts, d.model, c), preset: 'chat' }));
+  const simpleModel = preferredModel(opts, d.model, c);
+  simp.update((v) => ({ ...v, model: simpleModel, preset: preferredSimplePreset(c, simpleModel, 'chat') }));
   refreshSimpleModes();
   refreshPreflight();
   refreshCtxAdvice();
@@ -216,7 +235,9 @@ export async function refreshCtxAdvice() {
 let preflightTimer = null;
 export function refreshPreflight() {
   clearTimeout(preflightTimer);
-  preflightTimer = setTimeout(doPreflight, 200);
+  return new Promise((resolve) => {
+    preflightTimer = setTimeout(() => { Promise.resolve(doPreflight()).then(resolve, resolve); }, 200);
+  });
 }
 
 async function doPreflight() {
@@ -230,14 +251,18 @@ async function doPreflight() {
     });
   }
   const s = get(simp);
-  const ctxSimple = c && c.presets[s.preset] ? c.presets[s.preset].ctx : 32768;
+  const compatible = compatibleSimplePresets(c, s.model);
+  const presetKey = compatible.some(([k]) => k === s.preset) ? s.preset : '';
+  const info = c && c.models ? c.models[s.model] : null;
+  const choices = contextChoices(c, info && info.engine, s.model);
+  const ctxSimple = presetKey && c.presets[presetKey] ? c.presets[presetKey].ctx : (choices.length ? choices[0] : 32768);
   if (s.model) {
     const v = await getPreflight(`model=${encodeURIComponent(s.model)}&ctx=${ctxSimple}`);
     // The panel's own sentence carries the numbers, so it is the one shown; the only thing added
     // here is the next step that is actually open to this person - and Chat is offered only when
     // Chat is not the mode already chosen.
     const said = v.message || '';
-    const chatCtx = c && c.presets.chat ? c.presets.chat.ctx : null;
+    const chatCtx = compatible.some(([k]) => k === 'chat') ? c.presets.chat.ctx : null;
     const smaller = chatCtx != null && s.preset !== 'chat' && ctxSimple > chatCtx;
     // The panel's sentence already says what to do with a risk; only the smaller-mode hint is new.
     const next = smaller ? ' The Chat mode keeps less text and fits more easily.' : '';
@@ -332,7 +357,8 @@ export function applyPreset(key) {
 
 // ---- field handlers of the Simple view ----
 export function setSimpleModel(key) {
-  simp.update((v) => ({ ...v, model: key }));
+  const c = get(catalog);
+  simp.update((v) => ({ ...v, model: key, preset: preferredSimplePreset(c, key, v.preset) }));
   refreshSimpleModes(true); // onchange with reset: modes fall back to the model's default
   refreshPreflight();
   cancelVisible.set(false);
@@ -340,7 +366,7 @@ export function setSimpleModel(key) {
 
 export function setSimplePreset(key) {
   simp.update((v) => ({ ...v, preset: key }));
-  refreshPreflight();
+  return refreshPreflight();
 }
 
 export function setSimpleMode(key) { simp.update((v) => ({ ...v, mode: key })); }
@@ -479,9 +505,28 @@ export async function startSimple() {
     { ok: 'Start anyway', cancel: 'Cancel' });
     if (!yes) return;
   }
-  say('Starting…');
-  const r = await startEngine({ model: s.model, preset: s.preset });
-  say(r.ok ? 'The assistant is starting. This takes about a minute.' : friendly(r.error), 10000);
+  const before = get(status);
+  const switching = !!(before && before.running);
+  say(switching ? 'Switching…' : 'Starting…');
+  if (switching) {
+    const stopped = await stopEngine();
+    if (!stopped.ok) {
+      say(friendly(stopped.error || 'Could not stop the running model.'), 10000);
+      refreshStatus();
+      return;
+    }
+  }
+  const c = get(catalog);
+  const body = { model: s.model };
+  if (compatibleSimplePresets(c, s.model).some(([k]) => k === s.preset)) {
+    body.preset = s.preset;
+  } else {
+    const info = c && c.models ? c.models[s.model] : null;
+    const choices = contextChoices(c, info && info.engine, s.model);
+    if (choices.length) body.ctx = choices[0];
+  }
+  const r = await startEngine(body);
+  say(r.ok ? (switching ? 'Switching the assistant. This takes about a minute.' : 'The assistant is starting. This takes about a minute.') : friendly(r.error), 10000);
   refreshStatus();
 }
 
@@ -591,13 +636,20 @@ export async function copyAnswer() {
 export const simpleChatStat = writable('');
 
 // ---- status, log, history ----
+function matchingPresetKey(c, s) {
+  if (!c || !s || !s.running || !s.opts) return '';
+  const compatible = compatibleSimplePresets(c, s.model);
+  return (Object.entries(c.presets).find(([k, p]) => p.ctx === s.opts.ctx
+    && (p.model === s.model || compatible.some(([ck]) => ck === k))) || [''])[0];
+}
+
 export function runningLabel(s) {
-  // Which mode is running: find the preset with the same model and context length.
+  // Which mode is running: find the preset with the same model or a Simple-compatible context length.
   const c = get(catalog);
   if (!s.running || !c) return '';
   const names = { chat: 'Chat', coding: 'Coding', long: 'Long context' };
-  const hit = Object.entries(c.presets).find(([, p]) => p.model === s.model && s.opts && p.ctx === s.opts.ctx);
-  const mode = hit ? (names[hit[0]] || hit[1].label) : 'Custom settings';
+  const hit = matchingPresetKey(c, s);
+  const mode = hit ? (names[hit] || c.presets[hit].label) : 'Custom settings';
   return `${mode}, ${s.model_label || s.model}`;
 }
 
@@ -605,14 +657,16 @@ let lastSyncedRun = null;
 function syncRunningMode(s) {
   // The mode field shows the running mode whenever it changes.
   const c = get(catalog);
-  const runKey = s.running && c ? (Object.entries(c.presets).find(([, p]) => p.model === s.model && s.opts && p.ctx === s.opts.ctx) || [''])[0] : '';
+  const runKey = matchingPresetKey(c, s);
   if (runKey !== lastSyncedRun) {
     lastSyncedRun = runKey;
     if (runKey) {
       adv.update((v) => ({ ...v, preset: runKey }));
       // Step 3 shows the same mode as the header, so a beginner never sees
       // "Chat" while Coding runs.
-      if (SIMPLE_PRESETS[runKey]) simp.update((v) => ({ ...v, preset: runKey }));
+      if (SIMPLE_PRESETS[runKey] && compatibleSimplePresets(c, s.model).some(([k]) => k === runKey)) {
+        simp.update((v) => ({ ...v, preset: runKey }));
+      }
     }
   }
   return runKey;
