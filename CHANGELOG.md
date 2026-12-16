@@ -4,6 +4,13 @@ All notable changes. Newest versions first, in the Keep a Changelog format.
 
 ## [Unreleased]
 
+## [1.6.3] - 2026-12-16
+
+### Fixed
+
+- Installed/experimental/not-installed status pills in the Programs and models tables share one
+  width and stack evenly, so their edges line up instead of differing per label.
+
 ## [1.6.2] - 2026-12-16
 
 ### Fixed

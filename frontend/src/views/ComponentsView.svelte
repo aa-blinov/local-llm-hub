@@ -142,12 +142,14 @@
       {:else if column.key === 'size'}
         <span class="tabular-nums whitespace-nowrap">{sizeText(row)}</span>
       {:else if column.key === 'status'}
-        <Badge tone={row.installed ? 'success' : undefined} class="border border-line rounded-full px-2">
-          {row.installed ? 'installed' : 'not installed'}
-        </Badge>
-        {#if row.experimental}
-          <Badge tone="warning" class="ms-1 border border-line rounded-full px-2">experimental</Badge>
-        {/if}
+        <div class="status-badges">
+          <Badge tone={row.installed ? 'success' : undefined} class="status-badge border border-line rounded-full px-2">
+            {row.installed ? 'installed' : 'not installed'}
+          </Badge>
+          {#if row.experimental}
+            <Badge tone="warning" class="status-badge border border-line rounded-full px-2">experimental</Badge>
+          {/if}
+        </div>
       {:else if column.key === 'action'}
         <div class="row-actions flush">
           {#if row.can_install}
@@ -170,12 +172,14 @@
       {:else if column.key === 'size'}
         <span class="tabular-nums whitespace-nowrap">{sizeText(row)}</span>
       {:else if column.key === 'status'}
-        <Badge tone={row.installed ? 'success' : undefined} class="border border-line rounded-full px-2">
-          {row.installed ? 'installed' : 'not installed'}
-        </Badge>
-        {#if row.experimental}
-          <Badge tone="warning" class="ms-1 border border-line rounded-full px-2">experimental</Badge>
-        {/if}
+        <div class="status-badges">
+          <Badge tone={row.installed ? 'success' : undefined} class="status-badge border border-line rounded-full px-2">
+            {row.installed ? 'installed' : 'not installed'}
+          </Badge>
+          {#if row.experimental}
+            <Badge tone="warning" class="status-badge border border-line rounded-full px-2">experimental</Badge>
+          {/if}
+        </div>
       {:else if column.key === 'action'}
         <div class="row-actions flush">
           {#if row.can_install}
