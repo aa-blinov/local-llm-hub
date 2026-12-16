@@ -71,6 +71,9 @@
   $: modelChoices = contextChoices($catalog, engineKey, model);
   $: desiredCtx = presetKey && $catalog.presets[presetKey]
     ? Number($catalog.presets[presetKey].ctx) : (modelChoices.length ? Number(modelChoices[0]) : null);
+  $: profileHint = desiredCtx
+    ? `Uses ${Math.round(desiredCtx / 1024)}k context from its engine profile.`
+    : 'Uses the context length stored in its engine profile.';
   $: runMatches = isThis && $status && $status.opts && (desiredCtx == null || Number($status.opts.ctx) === desiredCtx);
   $: runText = $runTransient.until > $nowTick ? $runTransient.text
     : isThis && $status.ready ? 'The assistant is running. Type your question below.'
@@ -117,9 +120,7 @@
   // OptiQ 4-bit on disk", not "groot-19b-a3b-optiq4 on disk". The engine is already named in step 1,
   // so its bracket is dropped here.
   $: modelTitle = (info && info.label ? info.label : model).replace(/\s*\([^()]*\)\s*$/, '');
-  $: modelDoneText = modelOk
-    ? `${modelTitle} on disk${sm.size ? ', ' + sm.size : ''}`
-    : '';
+  $: modelDoneText = modelOk ? `${modelTitle} on disk` : '';
 
   async function send() {
     if ($chatBusy) return;
@@ -137,7 +138,7 @@
   }
 </script>
 
-<Stack gap="lg" class="pb-8">
+<Stack gap="xl" class="pb-8">
   <h1 class="sr-only">Simple: four steps from an empty Mac to an answer</h1>
   <div class="view-head">
     <h1 class="panel-title">Simple</h1>
@@ -152,8 +153,8 @@
     <Progress value={loaderPct === '' ? 0 : loaderPct} indeterminate={loaderState ? loaderState.indet : false} label={loaderLabel} class="simple-progress" />
   {/if}
 
-  <Grid min="22rem" gap="lg" class="items-start">
-    <Stack gap="lg">
+  <Grid min="24rem" gap="xl" class="items-start">
+    <Stack gap="xl">
       <div class="step" class:done={engineOk}>
         <div class="num">1</div>
         <div>
@@ -161,10 +162,10 @@
             <h2>Install the model program</h2>
             {#if engineOk}
               <Badge tone="success" class="border border-line rounded-full px-2">done</Badge>
-              <span class="step-summary muted" title={engineDoneText}>{engineDoneText}</span>
               {#if !openStep1}<Button size="sm" variant="quiet" on:click={() => (openStep1 = true)}>Change</Button>{/if}
             {/if}
           </div>
+          {#if engineOk && !openStep1}<p class="step-summary muted" title={engineDoneText}>{engineDoneText}</p>{/if}
           {#if !step1Folded}
             <p class="explain">The program that runs models on your Mac. Install once: 3–5 minutes.</p>
             <Card padding="md" class="shadow-none">
@@ -186,10 +187,10 @@
             <h2>Choose and download a model</h2>
             {#if modelOk}
               <Badge tone="success" class="border border-line rounded-full px-2">done</Badge>
-              <span class="step-summary muted" title={modelDoneText}>{modelDoneText}</span>
               {#if !openStep2}<Button size="sm" variant="quiet" on:click={() => (openStep2 = true)}>Change</Button>{/if}
             {/if}
           </div>
+          {#if modelOk && !openStep2}<p class="step-summary muted" title={modelDoneText}>{modelDoneText}</p>{/if}
           {#if !step2Folded}
             <p class="explain">The model is the assistant's knowledge. It downloads once and takes disk space.</p>
             <Card padding="md" class="shadow-none">
@@ -231,11 +232,11 @@
         <div class="num">3</div>
         <div>
           <div class="step-head"><h2>Start the assistant</h2>{#if isThis && $status && $status.ready}<Badge tone="success" class="border border-line rounded-full px-2">done</Badge>{/if}</div>
-          <Card padding="md" class={'shadow-none ' + (ready1 ? '' : 'opacity-60')}>
+          <Card padding="lg" class={'shadow-none ' + (ready1 ? '' : 'opacity-60')}>
             {#if simplePresetOptions.length}
               <Select label="Mode" options={simplePresetOptions} value={presetKey} on:change={(e) => changePreset(e.detail.value)} />
             {:else}
-              <p class="hint simple-prefix">This model runs with the context length stored in its engine profile.</p>
+              <p class="hint simple-prefix">{profileHint}</p>
             {/if}
             {#if $verdictSimple}
               <Notice tone={$verdictSimple.tone || 'info'} class="block">{$verdictSimple.message}</Notice>
@@ -254,7 +255,7 @@
       <div class="num">4</div>
       <div>
         <h2>Ask the assistant</h2>
-        <Card padding="md" class={'shadow-none ' + (chatReady ? '' : 'opacity-60')}>
+        <Card padding="lg" class={'shadow-none ' + (chatReady ? '' : 'opacity-60')}>
           <div class="row-actions end">
             <TextArea label="Your question" class="flex-1 min-w-0" bind:value={prompt} placeholder="For example: explain in simple words what a model is" rows={3} />
             <Button variant="primary" disabled={!chatReady || $chatBusy} on:click={send}>Send</Button>

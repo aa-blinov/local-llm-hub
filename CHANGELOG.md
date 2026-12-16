@@ -4,6 +4,13 @@ All notable changes. Newest versions first, in the Keep a Changelog format.
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-16
+
+### Fixed
+
+- Simple's folded step summaries sit on their own line instead of squeezing the title and
+  Change action into an ellipsis; the two columns and cards use regular gaps and padding.
+
 ## [1.6.0] - 2026-12-16
 
 ### Changed

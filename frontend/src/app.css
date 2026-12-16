@@ -19,7 +19,7 @@ body { font-size: 0.875rem; overflow: hidden; }
 #app { display: flex; height: 100vh; }
 .content-column { flex: 1; min-width: 0; display: flex; flex-direction: column; height: 100vh; }
 /* A section's title (and, in Settings, its tabs) stays pinned while the page scrolls. */
-.view-head { position: sticky; top: 0; z-index: 20; display: flex; align-items: center;
+.view-head { position: sticky; top: calc(-1 * var(--ui-space-comfortable)); z-index: 20; display: flex; align-items: center;
   justify-content: space-between; flex-wrap: wrap; gap: var(--ui-space-snug) var(--ui-space-roomy);
   margin: calc(-1 * var(--ui-space-comfortable)) calc(-1 * var(--ui-space-comfortable)) 0;
   padding: var(--ui-space-snug) var(--ui-space-comfortable);
@@ -143,9 +143,10 @@ main { flex: 1; min-width: 0; min-height: 0; padding: var(--ui-space-comfortable
 .num { width: var(--ui-control-touch); height: var(--ui-control-touch); border-radius: 50%; border: 1px solid var(--ui-line);
   display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 0.875rem; background: var(--ui-bg); }
 .step.done .num { background: var(--ui-success-text); color: var(--ui-bg); border-color: var(--ui-success-text); }
-.step-head { display: flex; align-items: center; gap: var(--ui-space-comfortable); flex-wrap: nowrap; }
+.step-head { display: flex; align-items: center; gap: var(--ui-space-snug); flex-wrap: nowrap; }
 .step-head > h2, .step-head > .rounded-full, .step-head > button { flex: none; }
-.step-summary { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.step-head > button { margin-left: auto; }
+.step-summary { margin: var(--ui-space-hair) 0 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .step h2 { margin: 0 0 var(--ui-space-tight); }
 /* A heading that is read but not seen: the view has a name even when the screen shows steps only. */
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
@@ -244,7 +245,7 @@ pre.code { white-space: pre; padding: var(--ui-space-base) var(--ui-space-comfor
 }
 @media (max-width: 640px) {
   .step-head { flex-wrap: wrap; }
-  .step-summary { flex-basis: 100%; white-space: normal; overflow: visible; }
+  .step-summary { white-space: normal; overflow: visible; }
   .brand { white-space: nowrap; font-size: 0.875rem; }
   .side-foot { gap: var(--ui-space-snug); }
   .runinfo { flex: 1 1 auto; order: 1; }
