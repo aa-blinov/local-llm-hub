@@ -119,8 +119,10 @@
   }
 </script>
 
-<Stack gap="xl" class="pb-8">
-  <h1 class="sr-only">Programs and models: what is installed and where the models live</h1>
+<Stack gap="lg" class="pb-8">
+  <div class="view-head">
+    <h1 class="panel-title">Programs and models</h1>
+  </div>
 <Card padding="lg" class="shadow-none">
   <h2 class="panel-title">Programs for models</h2>
   {#if $brewMissing}

@@ -38,13 +38,10 @@
     ? 'The disk is being used as memory, so work will be slower. Close other programs.' : '';
 </script>
 
-<Stack gap="xl" class="pb-8">
-  <div>
-    <div class="card-head settings-head">
-      <h1 class="panel-title">Status</h1>
-      <p class="status-line" aria-live="polite"><span class="dot {statusDot}" aria-hidden="true"></span>{statusWord}</p>
-    </div>
-    <p class="intro">What the assistant is doing right now, how much memory it uses and how this Mac's memory is holding up.</p>
+<Stack gap="lg" class="pb-8">
+  <div class="view-head">
+    <h1 class="panel-title">Status</h1>
+    <p class="status-line" aria-live="polite"><span class="dot {statusDot}" aria-hidden="true"></span>{statusWord}</p>
   </div>
 
   <Grid min="22rem" gap="lg" class="settings-status-grid">

@@ -75,15 +75,18 @@ that label at 12 px upper case with wide tracking, above the control, and the hi
 ## Layout
 
 Desktop: a fixed sidebar with the sections, the running mode, the status and the theme switch. The content scrolls
-beside it without an in-app top bar; the macOS window puts the running status in a menu bar status item instead,
-whose click menu shows the running model, program, conversation length, uptime and last answer, with Stop, Open,
-Settings and Quit actions. Closing the window with the red button hides it while the panel stays alive in the menu
-bar. The sidebar also has a separate Status section pairing the assistant's state with Mac memory. The Settings view is split into three tabs - Launch, General and Diagnostics - so each job has a short
-page of its own: Launch keeps the Model and Runtime cards side by side with the Run card below,
-General groups startup, storage, runtime and integrations into cards with one save
-bar, and Diagnostics opens answer check and history in one column with the program log beside them. The log card takes
-the height of the diagnostics row and its text scrolls inside it instead of stretching the page. Narrow screens (up to
-900 px): the sidebar becomes a top bar, the status takes its own row, and the page scrolls normally.
+beside it under a slim sticky section bar: the current section's name, and in Settings its three tabs, stay pinned
+at the top while the rest of the page scrolls. The macOS window also puts the running status in a menu bar status
+item, whose click menu shows the running model, program, conversation length, uptime and last answer, with Stop,
+Open, Status, Settings and Quit actions. Closing the window with the red button hides it while the panel stays alive
+in the menu bar. The sidebar has a separate Status section pairing the assistant's state with Mac memory. Simple is
+two columns on a wide screen: steps 1-3 on the left and the composer/answer card on the right, stacking in order on
+narrow screens. Settings is split into three tabs - Launch, General and Diagnostics - so each job has a short page of
+its own: Launch keeps the Model and Runtime cards side by side with the Run card below, General groups startup,
+storage, runtime and integrations into cards with one save bar, and Diagnostics opens answer check and history in
+one column with the program log beside them. The log card takes the height of the diagnostics row and its text
+scrolls inside it instead of stretching the page. Narrow screens (up to 900 px): the sidebar becomes a top bar, the
+status takes its own row, and the page scrolls normally.
 
 The layout is the kit's primitives, not the panel's own CSS: `Container` gives the page its column, `Stack` its one axis,
 `Grid` its columns. `Grid min="22rem"` is the rule for two panels - the number of columns follows the room, so a narrow

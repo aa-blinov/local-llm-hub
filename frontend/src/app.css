@@ -18,6 +18,17 @@ html, body { height: 100%; margin: 0; background: var(--ui-bg); color: var(--ui-
 body { font-size: 0.875rem; overflow: hidden; }
 #app { display: flex; height: 100vh; }
 .content-column { flex: 1; min-width: 0; display: flex; flex-direction: column; height: 100vh; }
+/* A section's title (and, in Settings, its tabs) stays pinned while the page scrolls. */
+.view-head { position: sticky; top: 0; z-index: 20; display: flex; align-items: center;
+  justify-content: space-between; flex-wrap: wrap; gap: var(--ui-space-snug) var(--ui-space-roomy);
+  margin: calc(-1 * var(--ui-space-comfortable)) calc(-1 * var(--ui-space-comfortable)) 0;
+  padding: var(--ui-space-snug) var(--ui-space-comfortable);
+  background: var(--ui-bg); border-bottom: 1px solid var(--ui-line); }
+.view-head > .panel-title { margin: 0; }
+.view-head .view-tabs [role="tablist"] { border-bottom: 0; }
+/* The kit's outline is drawn outside the tab and the scrollable tab list clips it to two bars;
+   an inset outline follows the tab's own shape and stays visible. */
+[role="tab"]:focus-visible { outline-offset: -2px; border-radius: var(--ui-radius); }
 [hidden] { display: none !important; }
 
 /* ---- The panel's type, in the kit's steps --------------------------------------------------- */
@@ -143,7 +154,8 @@ main { flex: 1; min-width: 0; min-height: 0; padding: var(--ui-space-comfortable
 .status-line { display: flex; align-items: center; gap: var(--ui-space-snug); margin: 0; font-weight: 600; }
 .status-line + .hint { margin-top: var(--ui-space-tight); }
 .dot-idle { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--ui-ink-faint); }
-.explain { margin: 0 0 var(--ui-space-comfortable); color: var(--ui-ink-soft); max-width: 68ch; }
+.explain { margin: 0 0 var(--ui-space-base); color: var(--ui-ink-soft); max-width: 68ch; }
+.simple-prefix { margin-top: 0; }
 /* A status chip is one shape: a narrow window may move it, never split it in two lines. */
 .rounded-full { white-space: nowrap; }
 .step.success .card { border-color: color-mix(in srgb, var(--ui-success-text) 40%, transparent); }
@@ -154,6 +166,8 @@ main { flex: 1; min-width: 0; min-height: 0; padding: var(--ui-space-comfortable
   background: var(--ui-bg); border-radius: var(--ui-radius); padding: var(--ui-space-base) var(--ui-space-comfortable); }
 .ld-top { display: flex; justify-content: space-between; gap: var(--ui-space-comfortable); color: var(--ui-ink); margin-bottom: var(--ui-space-tight); }
 .ld-pct { color: var(--ui-ink-soft); font-variant-numeric: tabular-nums; }
+.simple-loading { flex: 1 1 12rem; margin: 0; }
+.simple-progress { margin-top: calc(-1 * var(--ui-space-snug)); }
 
 .hint { font-weight: 400; line-height: 1.5; color: var(--ui-ink-soft); margin: var(--ui-space-tight) 0 0;
   max-width: 68ch; }

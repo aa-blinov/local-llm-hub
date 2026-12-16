@@ -4,6 +4,21 @@ All notable changes. Newest versions first, in the Keep a Changelog format.
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-16
+
+### Changed
+
+- Simple is reflowed into two columns on a wide screen: install/model/start steps on the left and
+  the question/composer/answer card on the right, with shorter copy and medium-padded cards so the
+  whole flow fits without wasted vertical space.
+- Each section's title is a slim sticky header that stays visible while the page scrolls; Settings
+  keeps its tabs in that header.
+
+### Fixed
+
+- Tab focus outlines are drawn inset inside the tab instead of being clipped by the tab strip into
+  two stray side bars.
+
 ## [1.5.0] - 2026-12-16
 
 ### Added

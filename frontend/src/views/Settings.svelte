@@ -47,8 +47,6 @@
   ];
 
   $: running = !!($status && $status.running);
-  $: statusWord = !$status ? 'Checking…' : $status.ready ? 'Assistant ready' : $status.running ? 'Loading…' : 'Stopped';
-  $: statusDot = !$status ? '' : $status.ready ? 'ok-bg' : $status.running ? 'wait-bg' : 'off-bg';
 
   $: loadErrText = $status && $status.load_error ? 'Loading error: ' + friendly($status.load_error) : '';
   $: launchMessage = loadErrText || $actMsg;
@@ -152,16 +150,11 @@
   }
 </script>
 
-<Stack gap="xl" class="pb-8">
-  <div>
-    <div class="card-head settings-head">
-      <h1 class="panel-title">Settings</h1>
-      <p class="status-line" aria-live="polite"><span class="dot {statusDot}" aria-hidden="true"></span>{statusWord}</p>
-    </div>
-    <p class="intro">Choose what the assistant runs with, adjust the panel and open diagnostics.</p>
+<Stack gap="lg" class="pb-8">
+  <div class="view-head">
+    <h1 class="panel-title">Settings</h1>
+    <Tabs items={settingsTabs} value={settingsTab} on:change={(e) => (settingsTab = e.detail)} variant="line" label="Settings sections" class="view-tabs" />
   </div>
-
-  <Tabs items={settingsTabs} value={settingsTab} on:change={(e) => (settingsTab = e.detail)} variant="line" label="Settings sections" />
 
   {#if settingsTab === 'launch'}
     <Stack gap="lg">

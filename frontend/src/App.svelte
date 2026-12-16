@@ -108,7 +108,7 @@
 <div class="content-column">
   <main>
     {#if $view === 'simple'}
-      <Container size="md" padded={false}><Simple /></Container>
+      <Container size="lg" padded={false}><Simple /></Container>
     {:else if $view === 'status'}
       <Container size="lg" padded={false}><Status /></Container>
     {:else if $view === 'panel'}

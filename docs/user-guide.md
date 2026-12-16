@@ -41,6 +41,10 @@ memory charts.
 
 ## Simple
 
+Simple is two columns on a wide screen: the install, model and start steps on the left, and the
+question and answer card on the right. On smaller screens the columns stack in order. Each section
+has a slim title bar pinned at the top while the page scrolls.
+
 **Chat** is the quick-start mode. **Coding** remembers more text and is intended for work with code. The memory line under the mode is the panel's estimate for the selected model and context.
 
 If the estimate is close to the available memory, the panel says so in plain language. **Start anyway** is a second confirmation, not a hidden override.
