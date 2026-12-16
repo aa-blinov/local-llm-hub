@@ -143,15 +143,15 @@
   <div class="view-head">
     <h1 class="panel-title">Simple</h1>
     {#if loaderVisible}
-      <div class="ld-top simple-loading">
-        <span>{loaderLabel}</span>
-        <span class="ld-pct">{loaderPct !== '' ? loaderPct + '%' : ''}</span>
+      <div class="simple-loading" aria-live="polite">
+        <div class="ld-top">
+          <span class="simple-loading-text">{loaderLabel}</span>
+          <span class="ld-pct">{loaderPct !== '' ? loaderPct + '%' : ''}</span>
+        </div>
+        <Progress value={loaderPct === '' ? 0 : loaderPct} indeterminate={loaderState ? loaderState.indet : false} label={loaderLabel} size="sm" />
       </div>
     {/if}
   </div>
-  {#if loaderVisible}
-    <Progress value={loaderPct === '' ? 0 : loaderPct} indeterminate={loaderState ? loaderState.indet : false} label={loaderLabel} class="simple-progress" />
-  {/if}
 
   <Grid min="24rem" gap="xl" class="items-start">
     <Stack gap="xl">

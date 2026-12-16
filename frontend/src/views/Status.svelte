@@ -44,7 +44,7 @@
     <p class="status-line" aria-live="polite"><span class="dot {statusDot}" aria-hidden="true"></span>{statusWord}</p>
   </div>
 
-  <Grid min="22rem" gap="lg" class="settings-status-grid">
+  <Grid min="22rem" gap="lg" class="settings-status-grid items-start">
     <Card padding="lg" class="shadow-none">
       <div class="card-head">
         <h2 class="panel-title">Assistant</h2>
@@ -67,7 +67,10 @@
               format={(v) => v.toFixed(1) + ' GiB'}
             />
           {:else}
-            <p class="hint" use:linkHint>{chartPlaceholder}</p>
+            <div class="chart-empty">
+              <span class="sec-title">Collecting measurements</span>
+              <p class="hint" use:linkHint>{chartPlaceholder}</p>
+            </div>
           {/if}
         </div>
       {:else}
@@ -94,7 +97,10 @@
             format={(v) => v.toFixed(1) + ' GiB'}
           />
         {:else}
-          <p class="hint" use:linkHint>{chartPlaceholder}</p>
+          <div class="chart-empty">
+            <span class="sec-title">Collecting measurements</span>
+            <p class="hint" use:linkHint>{chartPlaceholder}</p>
+          </div>
         {/if}
       </div>
       <div class="swap-slot">

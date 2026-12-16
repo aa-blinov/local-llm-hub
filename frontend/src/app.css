@@ -167,8 +167,9 @@ main { flex: 1; min-width: 0; min-height: 0; padding: var(--ui-space-comfortable
   background: var(--ui-bg); border-radius: var(--ui-radius); padding: var(--ui-space-base) var(--ui-space-comfortable); }
 .ld-top { display: flex; justify-content: space-between; gap: var(--ui-space-comfortable); color: var(--ui-ink); margin-bottom: var(--ui-space-tight); }
 .ld-pct { color: var(--ui-ink-soft); font-variant-numeric: tabular-nums; }
-.simple-loading { flex: 1 1 12rem; margin: 0; }
-.simple-progress { margin-top: calc(-1 * var(--ui-space-snug)); }
+.simple-loading { flex: 1 1 16rem; max-width: 26rem; display: flex; flex-direction: column; gap: var(--ui-space-tight); }
+.simple-loading .ld-top { margin: 0; }
+.simple-loading-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .hint { font-weight: 400; line-height: 1.5; color: var(--ui-ink-soft); margin: var(--ui-space-tight) 0 0;
   max-width: 68ch; }
@@ -204,10 +205,17 @@ pre.code { white-space: pre; padding: var(--ui-space-base) var(--ui-space-comfor
 .settings-save .split-actions { margin-top: 0; }
 
 /* The kit's description list gives its terms 35 percent of the row. The panel's terms are longer
-   sentences ("Automatic restarts (10 min)" measures 208 px), so the term column is wide enough for
-   them and they stay on one line. */
-@media (min-width: 640px) {
-  .status-list > div { grid-template-columns: minmax(13.75rem, 0.55fr) 1fr; }
+   sentences, so in a wide card the term column is wide enough for them; in a narrow card (the
+   two-column Settings grid around 820-1000 px, or a phone) the term sits above its value instead
+   of squeezing a URL out of the card. */
+.status-list { container-type: inline-size; }
+.status-list > div { grid-template-columns: minmax(0, 1fr); gap: var(--ui-space-hair); }
+.status-list dd { min-width: 0; overflow-wrap: anywhere; }
+@container (min-width: 24rem) {
+  .status-list > div { grid-template-columns: minmax(11rem, 0.55fr) minmax(0, 1fr); gap: var(--ui-space-comfortable); align-items: baseline; }
+}
+@container (min-width: 27rem) {
+  .status-list > div { grid-template-columns: minmax(13.75rem, 0.55fr) minmax(0, 1fr); }
 }
 
 /* The trends in the Status card: a chart under the figures it explains. */
@@ -216,6 +224,12 @@ pre.code { white-space: pre; padding: var(--ui-space-base) var(--ui-space-comfor
    when the line appears; the sentence that stands in for it is centred in that box instead of
    sitting at the top of an empty rectangle. */
 .chart:has(> .hint) { display: grid; align-content: center; }
+.chart-empty { min-height: 10rem; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: var(--ui-space-tight); padding: var(--ui-space-comfortable);
+  border: 1px dashed var(--ui-line); border-radius: var(--ui-radius);
+  background: color-mix(in srgb, var(--ui-surface) 35%, transparent); text-align: center; }
+.chart-mem .chart-empty { min-height: 12.5rem; }
+.chart-empty .hint { margin: 0; }
 
 /* Programs and models are the kit's Table; the second line of a name cell is its note. */
 .sub { line-height: 1.5; color: var(--ui-ink-soft); }
@@ -248,7 +262,8 @@ pre.code { white-space: pre; padding: var(--ui-space-base) var(--ui-space-comfor
   .step-summary { white-space: normal; overflow: visible; }
   .brand { white-space: nowrap; font-size: 0.875rem; }
   .side-foot { gap: var(--ui-space-snug); }
-  .runinfo { flex: 1 1 auto; order: 1; }
-  .side-theme { order: 2; }
-  .state { order: 3; flex: 1 1 100%; width: 100%; min-width: 0; padding: 0; white-space: normal; }
+  .runinfo { flex: 1 1 0; min-width: 0; order: 1; padding: 0 var(--ui-space-tight);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .side-theme { order: 2; flex: none; }
+  .state { order: 3; flex: none; width: auto; padding: 0 var(--ui-space-tight); white-space: nowrap; }
 }

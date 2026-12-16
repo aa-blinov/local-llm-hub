@@ -4,6 +4,17 @@ All notable changes. Newest versions first, in the Keep a Changelog format.
 
 ## [Unreleased]
 
+## [1.6.2] - 2026-12-16
+
+### Fixed
+
+- Simple's loading label and progress bar sit together compactly in the sticky header, and the
+  Status trend placeholders are framed collecting-measurement panels instead of bare text in empty
+  boxes.
+- The Mac memory card no longer stretches when the assistant is stopped, long values wrap inside
+  narrow Settings/Status cards (the description list stacks in a narrow card), and the phone header
+  keeps the running-mode label on one ellipsized line instead of wrapping three lines.
+
 ## [1.6.1] - 2026-12-16
 
 ### Fixed
